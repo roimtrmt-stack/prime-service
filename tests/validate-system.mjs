@@ -437,4 +437,20 @@ assert.match(canalBlocageMigration, /Boutique injoignable/);
 assert.match(index, /boutique injoignable/);
 assert.match(deployWorkflow, /alerte-boutique-injoignable/);
 
+// Commissions de la semaine : récapitulatif par boutique, marquage du
+// paiement réservé à l'administrateur, et courbe de croissance.
+assert.match(index, /id="commissionsSemaine"/);
+assert.match(index, /function ouvrirCommissionsSemaine\(\)/);
+assert.match(index, /from\("commissions_semaine_payees"\)/);
+assert.match(index, /onConflict: "nom_cle,semaine"/);
+assert.match(index, /Marquer payé/);
+assert.match(index, /function filtrerCommissionsSemaine\(\)/);
+assert.match(index, /function svgCroissance\(/);
+assert.match(index, /id="graphiqueCroissance"/);
+const commissionsSemaineMigration = await read("supabase/migrations/202612010004_commissions_semaine.sql");
+assert.match(commissionsSemaineMigration, /primary key \(nom_cle, semaine\)/);
+assert.match(commissionsSemaineMigration, /enable row level security/);
+assert.match(commissionsSemaineMigration, /create policy "Administrateur gere les paiements de commission"/);
+assert.match(commissionsSemaineMigration, /auth\.jwt\(\) ->> 'email'/);
+
 console.log("OK: frontend syntax, secure order path, push preserved, Orange SMS paths, owner-only inscription path, unreachable-shop control and Storage upload checks");

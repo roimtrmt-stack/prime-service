@@ -618,6 +618,44 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
 .statut-position{ font-size:13px; color:#666; margin:4px 0 0; }
 .statut-envoi{ font-size:14px; margin-top:10px; font-weight:600; }
 
+/* ===================== COMMISSIONS DE LA SEMAINE ===================== */
+.resume-commissions{ display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 6px; }
+.resume-commissions .tuile{
+  flex:1; min-width:104px; background:#fff; border:1px solid var(--gris-bordure);
+  border-radius:12px; padding:10px 12px;
+}
+.resume-commissions .label-tuile{
+  font-size:10px; font-weight:800; letter-spacing:.4px; text-transform:uppercase;
+  color:#64748b; display:block; margin-bottom:2px;
+}
+.resume-commissions .valeur{ font-size:16px; font-weight:800; color:#9a3412; }
+.commission-semaine-ligne{
+  border:1px solid var(--gris-bordure); border-radius:12px; background:#fff;
+  padding:10px 12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  margin-bottom:10px;
+}
+.etat-commission{
+  display:inline-block; font-size:11px; font-weight:800; border-radius:999px;
+  padding:3px 9px; margin-top:6px;
+}
+.etat-commission.verse{ background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; }
+.etat-commission.attente{ background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
+.btn-marquer-paye{
+  padding:8px 12px; border-radius:8px; border:1px solid #9a3412; background:#ea580c;
+  color:#fff; font-size:12px; font-weight:700; cursor:pointer;
+}
+.btn-annuler-paye{
+  padding:8px 12px; border-radius:8px; border:1px solid var(--gris-bordure); background:#f1f5f9;
+  color:#111827; font-size:12px; font-weight:600; cursor:pointer;
+}
+.graphique-croissance{
+  background:#fff; border:1px solid var(--gris-bordure); border-radius:12px;
+  padding:10px 8px 4px; margin-top:10px;
+}
+.graphique-croissance svg{ width:100%; height:auto; display:block; }
+.graphique-legende{ display:flex; gap:14px; flex-wrap:wrap; font-size:11px; color:#64748b; margin:0 0 6px; padding:0 4px; }
+.graphique-legende .pastille{ display:inline-block; width:9px; height:9px; border-radius:999px; background:#ea580c; margin-right:5px; }
+
 /* ===================== ESPACE VENDEUR ===================== */
 .cadre-photo{
   display:flex;
@@ -1817,6 +1855,9 @@ window.addEventListener('orientationchange', function() {
         <button class="item-menu-admin" onclick="ouvrirHistoriqueAchats()">
           <span class="icone-item">📋</span> Historique des achats <span class="fleche">›</span>
         </button>
+        <button class="item-menu-admin" onclick="ouvrirCommissionsSemaine()">
+          <span class="icone-item">💰</span> Commissions de la semaine <span class="fleche">›</span>
+        </button>
       </div>
 
       <!-- ========== BLOC UNIQUE DES NOTIFICATIONS & MESSAGES ========== -->
@@ -1898,6 +1939,36 @@ window.addEventListener('orientationchange', function() {
         <p style="color:#666;text-align:center;">⏳ Calcul des commissions dues...</p>
       </div>
       <p id="statutRappelCommission" class="statut-envoi"></p>
+
+      <button type="button" class="btn-retour-lien" onclick="retourAdminPrecedent()">Retour</button>
+    </div>
+
+    <!-- ========== COMMISSIONS DE LA SEMAINE (récapitulatif + croissance) ========== -->
+    <div id="commissionsSemaine" class="panneau-admin" style="display:none;">
+      <h3 class="titre-panneau">💰 Commissions de la semaine</h3>
+      <p class="sous-titre-panneau" id="periodeCommissionsSemaine">
+        Ce que chaque boutique doit verser pour la collecte du samedi.
+      </p>
+
+      <div id="resumeCommissionsSemaine" class="resume-commissions"></div>
+
+      <label class="label" style="margin-top:10px;font-weight:700;">🔍 Rechercher une boutique par son nom</label>
+      <input type="text" id="rechercheCommissionSemaine" class="champ" placeholder="Ex : Apple. Screen" oninput="filtrerCommissionsSemaine()">
+      <p id="compteurCommissionSemaine" class="sous-titre-panneau" style="min-height:14px;"></p>
+
+      <div id="listeCommissionsSemaine" style="margin:10px 0;">
+        <p style="color:#666;text-align:center;">⏳ Calcul des commissions de la semaine...</p>
+      </div>
+      <p id="statutCommissionSemaine" class="statut-envoi"></p>
+
+      <h3 class="titre-panneau" style="margin-top:26px;">📈 Croissance du site</h3>
+      <p class="sous-titre-panneau">
+        Nombre de commandes par semaine depuis le lancement — la courbe monte quand le site grandit.
+      </p>
+      <div id="graphiqueCroissance" class="graphique-croissance">
+        <p style="color:#666;text-align:center;">⏳ Chargement de la courbe...</p>
+      </div>
+      <p id="resumeCroissance" class="sous-titre-panneau" style="min-height:14px;"></p>
 
       <button type="button" class="btn-retour-lien" onclick="retourAdminPrecedent()">Retour</button>
     </div>
@@ -5507,6 +5578,7 @@ const PANNEAUX_ADMIN = [
   "gestionArticles",
   "gestionBlocages",
   "notifCommissionSamedi",
+  "commissionsSemaine",
   "gestionCategories",
   "envoiNotification",
   "historiqueAchats",
@@ -5584,6 +5656,8 @@ async function gererRetourAdminDepuisHistorique(etat){
       if(panneau === "gestionArticles") dessinerGestionArticles();
       else if(panneau === "formArticle") ouvrirFormulaireArticle();
       else dessinerGestionBlocages();
+    } else if(panneau === "commissionsSemaine"){
+      dessinerCommissionsSemaine();
     }
   }
   majBandeauAdmin();
@@ -5610,6 +5684,350 @@ function ouvrirNotifCommissionSamedi(){
 }
 function fermerNotifCommissionSamedi(){
   retourAdminPrecedent();
+}
+
+
+/* =====================================================================
+   COMMISSIONS DE LA SEMAINE — récapitulatif par boutique
+
+   Cycle = dimanche 00:00 → samedi 23:59 (UTC, Bamako = UTC+0) : c'est la
+   semaine qui se termine par la collecte du samedi.
+
+   Montant attendu : somme des commissions réelles des commandes de la
+   semaine (commission × quantité, valeur enregistrée avec chaque article).
+   État : « à verser » tant que rien n'est marqué, « reçu » dès que
+   l'administrateur valide — l'heure du marquage est conservée.
+
+   Table commissions_semaine_payees : lecture/écriture réservées au compte
+   administrateur (politique RLS sur l'e-mail de la session Google).
+   ===================================================================== */
+
+function debutSemaineCommission(date){
+  const jour = date.getUTCDay(); // 0 = dimanche : premier jour du cycle
+  return new Date(Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate() - jour,
+    0, 0, 0, 0
+  ));
+}
+
+function cleJourCommission(date){
+  return date.toISOString().slice(0, 10);
+}
+
+function dateCourteCommission(date){
+  return String(date.getUTCDate()).padStart(2, "0") + "/" + String(date.getUTCMonth() + 1).padStart(2, "0");
+}
+
+function dateLongueCommission(date){
+  return date.toLocaleDateString("fr-FR", { weekday: "long", day: "2-digit", month: "long" });
+}
+
+function heureCommission(iso){
+  const date = new Date(iso);
+  if(isNaN(date.getTime())) return "";
+  return "le " + dateCourteCommission(date) + " à " +
+    date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function ouvrirCommissionsSemaine(){
+  afficherPanneauAdmin("commissionsSemaine");
+  dessinerCommissionsSemaine();
+}
+
+async function dessinerCommissionsSemaine(){
+  const conteneur = document.getElementById("listeCommissionsSemaine");
+  const resume = document.getElementById("resumeCommissionsSemaine");
+  const periode = document.getElementById("periodeCommissionsSemaine");
+  if(!conteneur) return;
+  if(!supabaseClient){
+    conteneur.innerHTML = '<p style="color:#dc2626;text-align:center;">Connexion à la base impossible.</p>';
+    return;
+  }
+
+  const debut = debutSemaineCommission(new Date());
+  const fin = new Date(debut.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const semaine = cleJourCommission(debut);
+  const dernierJour = new Date(fin.getTime() - 24 * 60 * 60 * 1000);
+  if(periode){
+    periode.textContent = `Semaine du ${dateLongueCommission(debut)} au ${dateLongueCommission(dernierJour)} — collecte du samedi.`;
+  }
+  conteneur.innerHTML = '<p style="color:#666;text-align:center;">⏳ Calcul des commissions de la semaine...</p>';
+  if(resume) resume.innerHTML = "";
+
+  try{
+    const [lectureCommandes, lecturePaiements] = await Promise.all([
+      supabaseClient.from("commandes").select("id, created_at, articles").order("created_at", { ascending: false }).limit(2000),
+      supabaseClient.from("commissions_semaine_payees").select("nom_cle, semaine, montant, paye_le").eq("semaine", semaine).limit(500),
+    ]);
+    if(lectureCommandes.error) throw lectureCommandes.error;
+
+    // Paiements : une table absente ou fermée ne doit pas bloquer l'écran, on
+    // affiche alors simplement tout le monde en « à verser ».
+    const paiements = new Map();
+    const paiementsDisponibles = !lecturePaiements.error;
+    if(paiementsDisponibles){
+      (lecturePaiements.data || []).forEach(p => paiements.set(String(p.nom_cle), p));
+    }
+    const statutGeneral = document.getElementById("statutCommissionSemaine");
+    if(statutGeneral && !paiementsDisponibles){
+      statutGeneral.style.color = "#b45309";
+      statutGeneral.textContent = "⚠️ Les paiements enregistrés ne sont pas lisibles pour le moment : les boutiques apparaissent toutes « à verser ».";
+    } else if(statutGeneral){
+      statutGeneral.textContent = "";
+    }
+
+    const parBoutique = new Map();
+    (lectureCommandes.data || []).forEach(cmd => {
+      const quand = new Date(cmd.created_at);
+      if(isNaN(quand.getTime()) || quand < debut || quand >= fin) return;
+      const articles = Array.isArray(cmd.articles) ? cmd.articles : [];
+      articles.forEach(a => {
+        const nomBoutique = String(a?.nom_boutique || "").trim();
+        if(!nomBoutique) return;
+        const quantite = Math.max(1, Math.min(99, Number(a?.quantite) || 1));
+        const commission = Math.max(0, Math.round(Number(a?.commission) || 0));
+        if(commission <= 0) return;
+        const cle = cleBoutiqueCanonique(nomBoutique);
+        const ligne = parBoutique.get(cle) || {
+          affiche: nomBoutique,
+          telephone: "",
+          attendu: 0,
+          articles: 0,
+          commandes: new Set(),
+        };
+        ligne.attendu += commission * quantite;
+        ligne.articles += quantite;
+        ligne.commandes.add(String(cmd.id));
+        const tel = String(a?.telephone_boutique || a?.telephone || "").trim();
+        if(!ligne.telephone && tel) ligne.telephone = tel;
+        parBoutique.set(cle, ligne);
+      });
+    });
+
+    const lignes = Array.from(parBoutique.entries())
+      .map(([cle, ligne]) => ({
+        cle,
+        affiche: ligne.affiche,
+        telephone: ligne.telephone,
+        attendu: ligne.attendu,
+        articles: ligne.articles,
+        commandes: ligne.commandes.size,
+        paiement: paiements.get(cle) || null,
+      }))
+      .sort((a, b) => b.attendu - a.attendu || a.affiche.localeCompare(b.affiche, "fr"));
+
+    const totalAttendu = lignes.reduce((somme, ligne) => somme + ligne.attendu, 0);
+    const totalRecu = lignes
+      .filter(ligne => ligne.paiement)
+      .reduce((somme, ligne) => somme + Math.max(0, Math.round(Number(ligne.paiement.montant) || ligne.attendu)), 0);
+    if(resume){
+      resume.innerHTML = `
+        <div class="tuile"><span class="label-tuile">Attendu</span><span class="valeur">${totalAttendu.toLocaleString("fr-FR")} F</span></div>
+        <div class="tuile"><span class="label-tuile">Reçu</span><span class="valeur">${totalRecu.toLocaleString("fr-FR")} F</span></div>
+        <div class="tuile"><span class="label-tuile">Reste</span><span class="valeur">${Math.max(0, totalAttendu - totalRecu).toLocaleString("fr-FR")} F</span></div>`;
+    }
+
+    if(lignes.length === 0){
+      conteneur.innerHTML = '<p style="color:#666;text-align:center;padding:18px 0;">Aucune commission cette semaine pour le moment : aucune commande n\'a encore généré de commission.</p>';
+    } else {
+      conteneur.innerHTML = lignes.map(ligne => {
+        const verse = !!ligne.paiement;
+        const cleJs = echapperPourOnclick(ligne.cle);
+        const nomJs = echapperPourOnclick(ligne.affiche);
+        const telJs = echapperPourOnclick(ligne.telephone);
+        const montantPaye = verse
+          ? Math.max(0, Math.round(Number(ligne.paiement.montant) || ligne.attendu))
+          : 0;
+        return `
+          <div data-nom="${echapperHtml(ligne.affiche)}" class="commission-semaine-ligne">
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:700;font-size:14px;color:#1e293b;">🏪 ${echapperHtml(ligne.affiche)}</div>
+              <div style="font-size:12px;color:#64748b;margin-top:2px;">
+                ${ligne.commandes} commande${ligne.commandes > 1 ? "s" : ""} · ${ligne.articles} article${ligne.articles > 1 ? "s" : ""}
+                ${ligne.telephone ? ` · 📞 ${echapperHtml(ligne.telephone)}` : ""}
+              </div>
+              <div style="font-size:13px;color:#9a3412;font-weight:800;margin-top:4px;">
+                ${ligne.attendu.toLocaleString("fr-FR")} FCFA
+              </div>
+              <span class="etat-commission ${verse ? "verse" : "attente"}">
+                ${verse ? `✅ Reçu ${heureCommission(ligne.paiement.paye_le)}` : "⏳ À verser"}
+              </span>
+              ${verse && montantPaye !== ligne.attendu
+                ? `<div style="font-size:11px;color:#b45309;margin-top:4px;">Montant enregistré au paiement : ${montantPaye.toLocaleString("fr-FR")} FCFA</div>`
+                : ""}
+            </div>
+            ${verse
+              ? `<button type="button" class="btn-annuler-paye" onclick="annulerCommissionSemainePayee(${cleJs})">↩️ Annuler</button>`
+              : `<button type="button" class="btn-marquer-paye" onclick="marquerCommissionSemainePayee(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${String(ligne.commandes)}, ${telJs})">✅ Marquer payé</button>`}
+          </div>`;
+      }).join("");
+    }
+
+    filtrerCommissionsSemaine();
+    dessinerCroissanceSite(lectureCommandes.data || []);
+  } catch(e){
+    console.error("Erreur commissions de la semaine ", e);
+    conteneur.innerHTML = `<p style="color:#dc2626;text-align:center;">⚠️ ${echapperHtml(e?.message || "Impossible de calculer les commissions.")}</p>`;
+  }
+}
+
+function filtrerCommissionsSemaine(){
+  const champ = document.getElementById("rechercheCommissionSemaine");
+  const conteneur = document.getElementById("listeCommissionsSemaine");
+  if(!champ || !conteneur) return;
+  const normaliser = (texte) => String(texte || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+  const terme = normaliser(champ.value);
+  let visibles = 0;
+  conteneur.querySelectorAll("[data-nom]").forEach(ligne => {
+    const visible = !terme || normaliser(ligne.getAttribute("data-nom")).includes(terme);
+    ligne.style.display = visible ? "" : "none";
+    if(visible) visibles++;
+  });
+  const info = document.getElementById("compteurCommissionSemaine");
+  if(info){
+    info.textContent = terme
+      ? (visibles > 0
+        ? visibles + " boutique" + (visibles > 1 ? "s" : "") + " trouvée" + (visibles > 1 ? "s" : "") + " avec ce nom."
+        : "Aucune boutique trouvée avec ce nom.")
+      : "";
+  }
+}
+
+async function marquerCommissionSemainePayee(cle, nomAffiche, montant, commandes, telephone){
+  if(!supabaseClient){ alert("Connexion Supabase indisponible."); return; }
+  const montantArrondi = Math.max(0, Math.round(Number(montant) || 0));
+  const question = `Marquer la commission de « ${nomAffiche} » comme PAYÉE ?\n\n` +
+    `Montant : ${montantArrondi.toLocaleString("fr-FR")} FCFA\n` +
+    `Semaine : ${dateLongueCommission(debutSemaineCommission(new Date()))} → samedi.` +
+    (telephone ? `\nTéléphone : ${telephone}` : "");
+  if(!confirm(question)) return;
+  const statut = document.getElementById("statutCommissionSemaine");
+  if(statut){ statut.style.color = "#666"; statut.textContent = `⏳ Enregistrement du paiement de ${nomAffiche}...`; }
+  try{
+    const { error } = await supabaseClient
+      .from("commissions_semaine_payees")
+      .upsert({
+        nom_cle: cle,
+        semaine: cleJourCommission(debutSemaineCommission(new Date())),
+        nom_affiche: nomAffiche,
+        montant: montantArrondi,
+        commandes: Math.max(0, Math.round(Number(commandes) || 0)),
+        paye_le: new Date().toISOString(),
+      }, { onConflict: "nom_cle,semaine" });
+    if(error) throw error;
+    if(statut){ statut.style.color = "#ea580c"; statut.textContent = `✅ Commission de ${nomAffiche} marquée comme reçue.`; }
+    await dessinerCommissionsSemaine();
+  } catch(e){
+    console.error("Marquage commission semaine impossible ", e);
+    if(statut){ statut.style.color = "#dc2626"; statut.textContent = "❌ " + (e?.message || "Enregistrement impossible."); }
+  }
+}
+
+async function annulerCommissionSemainePayee(cle){
+  if(!supabaseClient) return;
+  if(!confirm("Annuler ce paiement ? La boutique repassera en « à verser ».")) return;
+  const statut = document.getElementById("statutCommissionSemaine");
+  try{
+    const { error } = await supabaseClient
+      .from("commissions_semaine_payees")
+      .delete()
+      .eq("nom_cle", cle)
+      .eq("semaine", cleJourCommission(debutSemaineCommission(new Date())));
+    if(error) throw error;
+    if(statut){ statut.style.color = "#ea580c"; statut.textContent = "↩️ Paiement annulé : la boutique repasse en « à verser »."; }
+    await dessinerCommissionsSemaine();
+  } catch(e){
+    console.error("Annulation paiement impossible ", e);
+    if(statut){ statut.style.color = "#dc2626"; statut.textContent = "❌ " + (e?.message || "Annulation impossible."); }
+  }
+}
+
+/* ---------- Courbe de croissance : commandes par semaine ---------- */
+function semainesCroissance(commandes){
+  const debutCourante = debutSemaineCommission(new Date());
+  const paquets = [];
+  for(let i = 7; i >= 0; i--){
+    const debut = new Date(debutCourante.getTime() - i * 7 * 24 * 60 * 60 * 1000);
+    paquets.push({ cle: cleJourCommission(debut), debut, commandes: 0, commission: 0 });
+  }
+  const index = new Map(paquets.map((paquet, position) => [paquet.cle, position]));
+  (commandes || []).forEach(cmd => {
+    const quand = new Date(cmd.created_at);
+    if(isNaN(quand.getTime())) return;
+    const position = index.get(cleJourCommission(debutSemaineCommission(quand)));
+    if(position === undefined) return;
+    paquets[position].commandes += 1;
+    const articles = Array.isArray(cmd.articles) ? cmd.articles : [];
+    articles.forEach(a => {
+      const quantite = Math.max(1, Math.min(99, Number(a?.quantite) || 1));
+      paquets[position].commission += Math.max(0, Math.round(Number(a?.commission) || 0)) * quantite;
+    });
+  });
+  return paquets;
+}
+
+function svgCroissance(semaines){
+  const largeur = 340, hauteur = 170;
+  const margeGauche = 30, margeDroite = 10, margeHaut = 20, margeBas = 26;
+  const zoneLargeur = largeur - margeGauche - margeDroite;
+  const zoneHauteur = hauteur - margeHaut - margeBas;
+  const maximum = Math.max(1, ...semaines.map(semaine => semaine.commandes));
+  const pas = semaines.length > 1 ? zoneLargeur / (semaines.length - 1) : 0;
+  const points = semaines.map((semaine, position) => ({
+    ...semaine,
+    x: margeGauche + position * pas,
+    y: margeHaut + zoneHauteur - (semaine.commandes / maximum) * zoneHauteur,
+  }));
+  const ligne = points.map(point => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
+  const aire = `M ${points[0].x.toFixed(1)} ${(margeHaut + zoneHauteur).toFixed(1)} L ` +
+    points.map(point => `${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" L ") +
+    ` L ${points[points.length - 1].x.toFixed(1)} ${(margeHaut + zoneHauteur).toFixed(1)} Z`;
+  const grille = [0, 0.5, 1].map(fraction => {
+    const y = (margeHaut + zoneHauteur - fraction * zoneHauteur).toFixed(1);
+    return `<line x1="${margeGauche}" y1="${y}" x2="${largeur - margeDroite}" y2="${y}" stroke="#f1f5f9" stroke-width="1"></line>`;
+  }).join("");
+  const etiquettes = points.map(point =>
+    `<text x="${point.x.toFixed(1)}" y="${hauteur - 8}" text-anchor="middle" font-size="8" fill="#94a3b8">${dateCourteCommission(point.debut)}</text>`
+  ).join("");
+  const valeurs = points.map(point =>
+    `<text x="${point.x.toFixed(1)}" y="${(point.y - 6).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="700" fill="#9a3412">${point.commandes}</text>`
+  ).join("");
+  const cercles = points.map(point =>
+    `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="3" fill="#fff" stroke="#ea580c" stroke-width="2"></circle>`
+  ).join("");
+  return `<svg viewBox="0 0 ${largeur} ${hauteur}" role="img" aria-label="Commandes par semaine">
+    ${grille}
+    <path d="${aire}" fill="#fed7aa" opacity="0.55"></path>
+    <polyline points="${ligne}" fill="none" stroke="#ea580c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></polyline>
+    ${cercles}${valeurs}${etiquettes}
+    <text x="${margeGauche - 6}" y="${margeHaut + 4}" text-anchor="end" font-size="8" fill="#94a3b8">${maximum}</text>
+    <text x="${margeGauche - 6}" y="${(margeHaut + zoneHauteur + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#94a3b8">0</text>
+  </svg>`;
+}
+
+function dessinerCroissanceSite(commandes){
+  const zone = document.getElementById("graphiqueCroissance");
+  if(!zone) return;
+  const semaines = semainesCroissance(commandes);
+  const courante = semaines[semaines.length - 1];
+  const precedente = semaines[semaines.length - 2];
+  const totalCommandes = semaines.reduce((somme, semaine) => somme + semaine.commandes, 0);
+  const totalCommission = semaines.reduce((somme, semaine) => somme + semaine.commission, 0);
+  zone.innerHTML =
+    `<div class="graphique-legende"><span><span class="pastille"></span>Commandes par semaine</span>` +
+    `<span>8 dernières semaines</span></div>` + svgCroissance(semaines);
+  const resume = document.getElementById("resumeCroissance");
+  if(!resume) return;
+  let evolution = "";
+  if(precedente && precedente.commandes > 0){
+    const pourcentage = Math.round(((courante.commandes - precedente.commandes) / precedente.commandes) * 100);
+    evolution = ` · ${pourcentage >= 0 ? "▲ +" : "▼ "}${pourcentage} % par rapport à la semaine précédente`;
+  }
+  resume.textContent = `Cette semaine : ${courante.commandes} commande${courante.commandes > 1 ? "s" : ""}` +
+    evolution + ` · Total sur 8 semaines : ${totalCommandes} commande${totalCommandes > 1 ? "s" : ""} ` +
+    `et ${totalCommission.toLocaleString("fr-FR")} FCFA de commission.`;
 }
 
 
