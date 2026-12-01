@@ -4863,6 +4863,7 @@ async function dessinerGestionBlocages(){
               </div>
               <div style="font-size:12px;color:#64748b;">${ligne.telephone ? `📞 ${echapperHtml(ligne.telephone)} · ` : ""}${ligne.total} article(s)</div>
             </div>
+            <button type="button" onclick="reinitialiserCodeBoutique(${afficheJs})" style="padding:8px 12px;border-radius:8px;border:1px solid #9a3412;background:#fff7ed;color:#9a3412;font-size:12px;font-weight:700;cursor:pointer;">🔑 Code</button>
             ${bloque
               ? `<button type="button" onclick="debloquerBoutiquier(${cleJs})" style="padding:8px 12px;border-radius:8px;border:1px solid #dc2626;background:#dc2626;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">✅ Réautoriser</button>`
               : `<button type="button" onclick="bloquerBoutiquier(${cleJs}, ${afficheJs}, ${telJs})" style="padding:8px 12px;border-radius:8px;border:1px solid #7f1d1d;background:#7f1d1d;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">🚫 Bloquer</button>`}
@@ -4898,6 +4899,34 @@ async function bloquerBoutiquier(cle, affiche, telephone){
   } catch(e){
     console.error("Blocage impossible :", e);
     alert("Impossible de bloquer cette boutique : " + (e?.message || e));
+  }
+}
+
+/* Réinitialisation du code d'une boutique depuis l'espace vendeur : utilisé
+   quand le titulaire a perdu son code. Le nouveau code est affiché ici, à dicter
+   au boutiquier ; tous ses appareils autorisés sont révoqués au passage. */
+async function reinitialiserCodeBoutique(affiche){
+  if(!supabaseClient){ alert("Connexion Supabase indisponible."); return; }
+  if(!confirm(`Générer un NOUVEAU code pour « ${affiche} » ?\n\nL'ancien code cessera de fonctionner immédiatement et tous ses appareils autorisés seront déconnectés.`)) return;
+  const statut = document.getElementById("statutGestionBlocages");
+  if(statut){ statut.style.color = "#555"; statut.textContent = `⏳ Génération du nouveau code de ${affiche}...`; }
+  try{
+    const tokenAdmin = await obtenirTokenAdmin();
+    const reponse = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/acces-boutiquier`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${tokenAdmin}`,
+      },
+      body: JSON.stringify({ action: "admin-reinitialiser-code", nom_boutique: affiche }),
+    });
+    const resultat = await reponse.json().catch(() => ({}));
+    if(!reponse.ok) throw new Error(resultat.error || `Échec (HTTP ${reponse.status})`);
+    if(statut){ statut.style.color = "#ea580c"; statut.textContent = `✅ Nouveau code de ${affiche} : ${resultat.code}`; }
+    alert(`✅ Nouveau code de « ${affiche} » :\n\n${resultat.code}\n\nDictez-le au boutiquier : il se connecte avec, et l'ancien code ne fonctionne plus.`);
+  } catch(e){
+    console.error("Réinitialisation du code impossible :", e);
+    if(statut){ statut.style.color = "#dc2626"; statut.textContent = "❌ " + (e?.message || "Réinitialisation impossible."); }
   }
 }
 

@@ -41,6 +41,9 @@ jobs:
       - name: Vérifier la rotation du code et le journal des modifications
         run: node tests/validate-rotation-code-journal.mjs
 
+      - name: Vérifier le verrou par appareil du code boutique
+        run: node tests/validate-verrou-appareil.mjs
+
       - name: Vérifier la propreté du diff
         run: git diff --check
 

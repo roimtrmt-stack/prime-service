@@ -178,7 +178,9 @@
       <button class="btn-neutre" style="width:100%;margin-top:8px;padding:11px;" onclick="demanderCode()">📲 Donne mon code</button>
       <p class="note" style="margin-top:10px;">
         « Donne mon code » affiche le code <strong>3 fois par jour maximum</strong> et l'envoie en
-        notification : il disparaît au bout de <strong>30 minutes</strong>.
+        notification : il disparaît au bout de <strong>30 minutes</strong>. Le numéro de la boutique
+        étant public, cet affichage n'est ouvert qu'à un <strong>téléphone déjà autorisé</strong> ou
+        après saisie du <strong>code actuel</strong> ci-dessus.
       </p>
       <button id="btnRegenerer" class="btn-neutre" style="width:100%;margin-top:10px;padding:11px;" onclick="regenererCode()">🔄 Régénérer le code</button>
       <p class="note" style="margin-top:8px;">
@@ -231,6 +233,19 @@
 
     <div class="carte">
       <div class="resume">
+        <h2 style="margin:0;flex:1;">📱 Appareils autorisés</h2>
+        <button class="btn-neutre" onclick="chargerAppareils()" aria-label="Rafraîchir la liste">↻</button>
+      </div>
+      <p class="note" style="margin:6px 0 8px;">
+        Ces téléphones peuvent réafficher votre code sans le ressaisir. Retirez ceux que vous
+        ne voulez plus autoriser (téléphone perdu, gérant qui s'en va).
+      </p>
+      <div id="listeAppareils"><div class="vide">⏳ Chargement…</div></div>
+      <p id="statutAppareils" class="zonne-statut"></p>
+    </div>
+
+    <div class="carte">
+      <div class="resume">
         <h2 style="margin:0;flex:1;">🕘 Journal des modifications</h2>
         <span class="compteur" id="compteurJournal"></span>
       </div>
@@ -257,6 +272,9 @@
   var PRIX_MINIMUM = 1000;
   var STOCK_MAX = 9999;
   var MINUTERIE_CODE = null;
+  // Jeton d'appareil : preuve de possession gardée localement, jamais affichée.
+  // La base n'en connaît que l'empreinte (voir acces-boutiquier).
+  var CLE_APPAREIL = "ps_appareil_boutique";
 
   var session = lireSession();
   var articles = [];
@@ -273,6 +291,34 @@
 
   function enregistrerSession(){
     try{ localStorage.setItem(CLE_SESSION_BOUTIQUIER, JSON.stringify(session)); }catch(e){}
+  }
+
+  function lireJetonAppareil(){
+    try{
+      var brut = localStorage.getItem(CLE_APPAREIL);
+      if(!brut) return "";
+      var objet = JSON.parse(brut);
+      if(!objet || !objet.jeton) return "";
+      if(session && objet.nom && String(objet.nom) !== String(session.nom_affiche)) return "";
+      return String(objet.jeton);
+    }catch(e){ return ""; }
+  }
+
+  function memoriserJetonAppareil(jeton){
+    if(!jeton || !session) return;
+    try{
+      localStorage.setItem(CLE_APPAREIL, JSON.stringify({ nom: String(session.nom_affiche), jeton: String(jeton) }));
+    }catch(e){}
+  }
+
+  function effacerJetonAppareil(){
+    try{ localStorage.removeItem(CLE_APPAREIL); }catch(e){}
+  }
+
+  function nomAppareil(){
+    var plateforme = "";
+    try{ plateforme = String(navigator.platform || "").slice(0, 40); }catch(e){}
+    return plateforme ? "Téléphone (" + plateforme + ")" : "Téléphone";
   }
 
   function appel(corps){
@@ -339,7 +385,14 @@
       return;
     }
     statut("⏳ Vérification…", "#475569", "statutConnexion");
-    appel({ action:"connexion-boutique", nom_boutique: nom, telephone: tel, code: code })
+    appel({
+      action:"connexion-boutique",
+      nom_boutique: nom,
+      telephone: tel,
+      code: code,
+      appareil: lireJetonAppareil(),
+      appareil_nom: nomAppareil()
+    })
       .then(function(resultat){
         session = {
           nom_affiche: resultat.nom_affiche,
@@ -347,6 +400,7 @@
           telephone_masque: resultat.telephone_masque,
           code: code
         };
+        memoriserJetonAppareil(resultat.appareil);
         enregistrerSession();
         demarrer();
       })
@@ -371,9 +425,17 @@
   function demanderCode(){
     if(!session){ montrer("ecranAccueil"); return; }
     statut("⏳ Préparation du code…", "#475569", "statutCode");
-    appel({ action:"code-boutique", nom_boutique: session.nom_affiche, telephone: session.telephone })
+    var codeSaisi = ((document.getElementById("champCode").value || "").trim() || session.code || "").toUpperCase();
+    appel({
+      action:"code-boutique",
+      nom_boutique: session.nom_affiche,
+      telephone: session.telephone,
+      code: codeSaisi,
+      appareil: lireJetonAppareil()
+    })
       .then(function(resultat){
         session.code = resultat.code;
+        memoriserJetonAppareil(resultat.appareil);
         enregistrerSession();
         document.getElementById("champCode").value = resultat.code;
         afficherCodeRevele(resultat.code, resultat.visible_jusqua);
@@ -381,8 +443,14 @@
         statut(reste > 0
           ? "✅ Code prêt. Vous pouvez encore l'afficher " + reste + " fois aujourd'hui."
           : "✅ Code prêt. Dernier affichage de la journée.", "#ea580c", "statutCode");
+        chargerAppareils();
       })
-      .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutCode"); });
+      .catch(function(erreur){
+        statut("❌ " + erreur.message, "#dc2626", "statutCode");
+        if(/code actuel|appareil n'est pas autorisé/i.test(erreur.message)){
+          document.getElementById("champCode").focus();
+        }
+      });
   }
 
   /* Régénération du code : l'ancien cesse de fonctionner immédiatement côté
@@ -407,14 +475,18 @@
       action:"regenerer-code",
       nom_boutique: session.nom_affiche,
       telephone: session.telephone,
-      code: session.code
+      code: session.code,
+      appareil: lireJetonAppareil()
     })
       .then(function(resultat){
         session.code = resultat.code;
         enregistrerSession();
         document.getElementById("champCode").value = resultat.code;
         afficherCodeRevele(resultat.code, resultat.visible_jusqua);
-        statut("✅ Nouveau code actif — l'ancien ne fonctionne plus.", "#ea580c", "statutCode");
+        var revoques = Number(resultat.appareils_revoques) || 0;
+        statut("✅ Nouveau code actif — l'ancien ne fonctionne plus." +
+          (revoques > 0 ? " " + revoques + " autre(s) téléphone(s) retiré(s)." : ""), "#ea580c", "statutCode");
+        chargerAppareils();
       })
       .catch(function(erreur){
         statut("❌ " + erreur.message, "#dc2626", "statutCode");
@@ -515,6 +587,7 @@
         document.getElementById("champEmailSecours").value = resultat.email_secours || "";
         dessiner();
         chargerJournal();
+        chargerAppareils();
         statut("");
       })
       .catch(function(erreur){
@@ -677,6 +750,90 @@
       });
   }
 
+  /* ---------- Appareils autorisés ---------- */
+  var appareilActuelId = 0;
+
+  function dateHeureAppareil(iso){
+    var date = new Date(iso);
+    if(!date || isNaN(date.getTime())) return "";
+    return date.toLocaleDateString("fr-FR", { day:"2-digit", month:"2-digit" }) + " à " +
+      date.toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit" });
+  }
+
+  function chargerAppareils(){
+    var zone = document.getElementById("listeAppareils");
+    if(!zone || !session) return;
+    appel({
+      action:"appareils-boutique",
+      nom_boutique: session.nom_affiche,
+      telephone: session.telephone,
+      code: session.code || "",
+      appareil: lireJetonAppareil()
+    })
+      .then(function(resultat){
+        appareilActuelId = Number(resultat.actuel_id) || 0;
+        dessinerAppareils(resultat.appareils || []);
+      })
+      .catch(function(erreur){
+        zone.innerHTML = '<div class="vide">' + echapper(erreur.message || "Liste indisponible.") + '</div>';
+      });
+  }
+
+  function dessinerAppareils(appareils){
+    var zone = document.getElementById("listeAppareils");
+    if(!zone) return;
+    if(!appareils.length){
+      zone.innerHTML = '<div class="vide">Aucun téléphone autorisé pour le moment.<br>Saisissez votre code pour autoriser cet appareil.</div>';
+      return;
+    }
+    zone.innerHTML = "";
+    appareils.forEach(function(appareil){
+      var actuel = Number(appareil.id) === appareilActuelId;
+      var bloc = document.createElement("div");
+      bloc.className = "article";
+      bloc.innerHTML =
+        '<div class="sans-photo">📱</div>' +
+        '<div class="infos">' +
+          '<p class="nom">' + echapper(appareil.libelle || "Téléphone") +
+            (actuel ? ' <span style="color:#9a3412;">· cet appareil</span>' : '') + '</p>' +
+          '<p class="journal-detail">' +
+            "Autorisé le " + echapper(dateHeureAppareil(appareil.cree_le)) +
+            (appareil.dernier_usage ? " · dernière utilisation " + echapper(dateHeureAppareil(appareil.dernier_usage)) : "") +
+          '</p>' +
+          '<div class="boutons">' +
+            (actuel
+              ? ""
+              : '<button class="btn-rouge" data-revoquer="' + echapper(String(appareil.id)) +
+                '" data-nom="' + echapper(appareil.libelle || "Téléphone") + '">Retirer</button>') +
+          '</div>' +
+        '</div>';
+      zone.appendChild(bloc);
+    });
+  }
+
+  function revoquerAppareil(id, libelle){
+    if(!session) return;
+    if(!confirm("Retirer « " + libelle + " » ?\n\nCet appareil ne pourra plus réafficher le code de la boutique.")) return;
+    if(!session.code){
+      statut("Saisissez votre code pour retirer un appareil.", "#dc2626", "statutAppareils");
+      return;
+    }
+    statut("⏳ Retrait...", "#475569", "statutAppareils");
+    appel({
+      action:"revoquer-appareil",
+      nom_boutique: session.nom_affiche,
+      telephone: session.telephone,
+      code: session.code,
+      id: Number(id)
+    })
+      .then(function(){
+        if(Number(id) === appareilActuelId) effacerJetonAppareil();
+        statut("✅ Appareil retiré : il ne peut plus réafficher le code.", "#ea580c", "statutAppareils");
+        chargerAppareils();
+      })
+      .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutAppareils"); });
+  }
+
   /* ---------- Journal des modifications (prix et stock) ---------- */
   function chargerJournal(){
     var zone = document.getElementById("listeJournal");
@@ -768,6 +925,12 @@
     if(!bloc) return;
     if(bouton.getAttribute("data-action") === "enregistrer") enregistrer(bloc, bouton);
     else supprimer(bloc, bouton);
+  });
+
+  document.getElementById("listeAppareils").addEventListener("click", function(evenement){
+    var bouton = evenement.target.closest("button[data-revoquer]");
+    if(!bouton) return;
+    revoquerAppareil(bouton.getAttribute("data-revoquer"), bouton.getAttribute("data-nom"));
   });
 
   document.getElementById("champTel").addEventListener("keydown", function(evenement){

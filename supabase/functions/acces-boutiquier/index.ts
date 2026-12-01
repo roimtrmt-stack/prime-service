@@ -257,6 +257,95 @@ function codeFourniValide(ligne: Record<string, unknown>, code: unknown): boolea
   return difference === 0;
 }
 
+/* =====================================================================
+   PREUVE D'APPAREIL
+
+   Le numéro de la boutique est PUBLIC (catalogue) : il ne peut donc pas
+   autoriser la lecture du code de partage. Chaque appareil légitime reçoit
+   un jeton de 32 octets gardé sur le téléphone ; la base ne connaît que son
+   empreinte SHA-256. Une révélation exige soit un appareil enrôlé, soit le
+   code actuel (qui enrôle alors l'appareil pour la prochaine fois).
+   ===================================================================== */
+
+function nouveauJetonAppareil(): string {
+  const octets = crypto.getRandomValues(new Uint8Array(32));
+  return [...octets].map((octet) => octet.toString(16).padStart(2, "0")).join("");
+}
+
+async function empreinteJeton(jeton: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(jeton));
+  return [...new Uint8Array(digest)].map((octet) => octet.toString(16).padStart(2, "0")).join("");
+}
+
+async function appareilReconnu(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  nomCle: string,
+  jeton: unknown,
+): Promise<{ id: number } | null> {
+  const propre = text(jeton, 200);
+  if (propre.length < 32) return null;
+  try {
+    const empreinte = await empreinteJeton(propre);
+    const { data, error } = await supabaseAdmin
+      .from("appareils_boutique")
+      .select("id, revoque_le")
+      .eq("nom_cle", nomCle)
+      .eq("empreinte", empreinte)
+      .maybeSingle();
+    if (error || !data || data.revoque_le) return null;
+    await supabaseAdmin
+      .from("appareils_boutique")
+      .update({ dernier_usage: new Date().toISOString() })
+      .eq("id", data.id);
+    return { id: Number(data.id) };
+  } catch {
+    return null;
+  }
+}
+
+async function enrolerAppareil(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  nomCle: string,
+  libelle: unknown,
+): Promise<string> {
+  const jeton = nouveauJetonAppareil();
+  const empreinte = await empreinteJeton(jeton);
+  const { error } = await supabaseAdmin.from("appareils_boutique").insert({
+    nom_cle: nomCle,
+    empreinte,
+    libelle: text(libelle, 80) || "Téléphone",
+    dernier_usage: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  return jeton;
+}
+
+async function revoquerAppareils(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  nomCle: string,
+  saufId: number | null,
+): Promise<number> {
+  try {
+    const maintenant = new Date().toISOString();
+    const requete = supabaseAdmin
+      .from("appareils_boutique")
+      .update({ revoque_le: maintenant })
+      .eq("nom_cle", nomCle)
+      .is("revoque_le", null);
+    const { data, error } = saufId
+      ? await requete.neq("id", saufId).select("id")
+      : await requete.select("id");
+    if (error) {
+      console.error("[appareils] révocation impossible", error.message);
+      return 0;
+    }
+    return (data || []).length;
+  } catch (erreur) {
+    console.error("[appareils] révocation impossible", erreur instanceof Error ? erreur.message : erreur);
+    return 0;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
   if (req.method !== "POST") return jsonResponse(req, { error: "Méthode non autorisée" }, 405);
@@ -318,6 +407,21 @@ Deno.serve(async (req: Request) => {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
       const ligne = auth.ligne as Record<string, unknown>;
+
+      // Autorisation réelle : un appareil enrôlé, OU le code actuel (qui
+      // enrôle cet appareil pour la suite). Le seul numéro public ne suffit
+      // plus — c'était la faille : n'importe qui lisait le code 3 fois/jour.
+      const appareil = await appareilReconnu(supabaseAdmin, auth.nomCle, body.appareil);
+      const codeSaisiValide = codeFourniValide(ligne, body.code);
+      const premierCode = !text(ligne.code_partage, 12);
+      if (!appareil && !codeSaisiValide && !premierCode) {
+        return jsonResponse(req, {
+          error: "Cet appareil n'est pas autorisé : saisissez votre code actuel dans le champ, puis appuyez de nouveau sur « Donne mon code ».",
+          code_requis: true,
+          appareil_requis: true,
+        }, 403);
+      }
+
       const jour = jourUtc();
       const dejaAujourdhui = text(ligne.code_revele_jour, 12) === jour;
       const revelations = dejaAujourdhui ? Number(ligne.code_revele_fois) || 0 : 0;
@@ -352,6 +456,19 @@ Deno.serve(async (req: Request) => {
       if (!maj || maj.length === 0) {
         return jsonResponse(req, { error: "Demande déjà en cours — réessayez dans un instant." }, 409);
       }
+      // Premier accès depuis cet appareil (code saisi) : on l'enrôle pour
+      // qu'il puisse ensuite réafficher le code sans le ressaisir.
+      let jetonCree: string | null = null;
+      if (!appareil) {
+        try {
+          jetonCree = await enrolerAppareil(supabaseAdmin, auth.nomCle, body.appareil_nom);
+        } catch (erreurEnrolement) {
+          console.error(
+            "[appareils] enrôlement impossible",
+            erreurEnrolement instanceof Error ? erreurEnrolement.message : erreurEnrolement,
+          );
+        }
+      }
       return jsonResponse(req, {
         success: true,
         code,
@@ -359,7 +476,65 @@ Deno.serve(async (req: Request) => {
         reste_aujourdhui: REVELATIONS_PAR_JOUR - (revelations + 1),
         nom_affiche: auth.etat.nomAffiche,
         telephone_masque: masquerTelephone(auth.etat.telephone),
+        appareil: jetonCree,
       });
+    }
+
+    /* -------------------- 1ter-ter. APPAREILS AUTORISÉS -------------------- */
+    // Liste des téléphones qui peuvent réafficher le code. Accessible depuis un
+    // appareil déjà enrôlé ou avec le code actuel ; aucune empreinte ni aucun
+    // jeton n'est renvoyé.
+    if (action === "appareils-boutique") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      const appareil = await appareilReconnu(supabaseAdmin, auth.nomCle, body.appareil);
+      if (!appareil && !codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
+        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
+      }
+      const { data, error } = await supabaseAdmin
+        .from("appareils_boutique")
+        .select("id, libelle, cree_le, dernier_usage")
+        .eq("nom_cle", auth.nomCle)
+        .is("revoque_le", null)
+        .order("dernier_usage", { ascending: false, nullsFirst: false })
+        .limit(20);
+      if (error) return jsonResponse(req, { success: true, appareils: [], actuel_id: appareil?.id ?? null });
+      return jsonResponse(req, {
+        success: true,
+        actuel_id: appareil?.id ?? null,
+        appareils: (data || []).map((ligne) => {
+          const entree = ligne as unknown as Record<string, unknown>;
+          return {
+            id: Number(entree.id),
+            libelle: text(entree.libelle, 80) || "Téléphone",
+            cree_le: text(entree.cree_le, 40),
+            dernier_usage: text(entree.dernier_usage, 40) || null,
+          };
+        }),
+      });
+    }
+
+    /* -------------------- 1ter-quater. RETIRER UN APPAREIL -------------------- */
+    // Le code est exigé : un appareil volé ne doit pas pouvoir couper l'accès
+    // des autres appareils de la boutique.
+    if (action === "revoquer-appareil") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
+        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
+      }
+      const idAppareil = Number(body.id);
+      if (!Number.isFinite(idAppareil) || idAppareil <= 0) {
+        return jsonResponse(req, { error: "Appareil introuvable" }, 400);
+      }
+      const { error } = await supabaseAdmin
+        .from("appareils_boutique")
+        .update({ revoque_le: new Date().toISOString() })
+        .eq("id", idAppareil)
+        .eq("nom_cle", auth.nomCle)
+        .is("revoque_le", null);
+      if (error) return jsonResponse(req, { error: "Retrait impossible : " + error.message }, 500);
+      return jsonResponse(req, { success: true, id: idAppareil });
     }
 
     /* -------------------- 1ter-bis. RÉGÉNÉRER LE CODE (l'ancien cesse aussitôt) -------------------- */
@@ -402,11 +577,20 @@ Deno.serve(async (req: Request) => {
       if (!maj || maj.length === 0) {
         return jsonResponse(req, { error: "Boutique introuvable" }, 404);
       }
+      // Rotation = le code a circulé : on révoque tous les appareils autorisés
+      // sauf celui qui fait la demande (celui du titulaire qui agit).
+      const appareilCourant = await appareilReconnu(supabaseAdmin, auth.nomCle, body.appareil);
+      const appareilsRevoques = await revoquerAppareils(
+        supabaseAdmin,
+        auth.nomCle,
+        appareilCourant?.id ?? null,
+      );
       return jsonResponse(req, {
         success: true,
         code,
         visible_jusqua: visibleJusqua,
         reste_aujourdhui: REVELATIONS_PAR_JOUR - 1,
+        appareils_revoques: appareilsRevoques,
         nom_affiche: auth.etat.nomAffiche,
         telephone_masque: masquerTelephone(auth.etat.telephone),
       });
@@ -432,10 +616,25 @@ Deno.serve(async (req: Request) => {
         .from("acces_boutiquiers")
         .update({ code_tentatives: 0 })
         .eq("nom_cle", auth.nomCle);
+      // Un gérant qui se connecte avec le code voit son appareil autorisé : il
+      // pourra réafficher le code plus tard sans le ressaisir.
+      const appareil = await appareilReconnu(supabaseAdmin, auth.nomCle, body.appareil);
+      let jetonCree: string | null = null;
+      if (!appareil) {
+        try {
+          jetonCree = await enrolerAppareil(supabaseAdmin, auth.nomCle, body.appareil_nom);
+        } catch (erreurEnrolement) {
+          console.error(
+            "[appareils] enrôlement impossible",
+            erreurEnrolement instanceof Error ? erreurEnrolement.message : erreurEnrolement,
+          );
+        }
+      }
       return jsonResponse(req, {
         success: true,
         nom_affiche: auth.etat.nomAffiche,
         telephone_masque: masquerTelephone(auth.etat.telephone),
+        appareil: jetonCree,
       });
     }
 
@@ -792,6 +991,43 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(req, { success: true, produit: misAJour });
     }
 
+    /* -------------------- 5bis. ADMIN : Réinitialiser le code d'une boutique -------------------- */
+    // Utilisé quand le titulaire a perdu son code : le propriétaire génère un
+    // nouveau code depuis l'espace vendeur et le lui dicte. Tous les appareils
+    // autorisés sont révoqués par la même occasion.
+    if (action === "admin-reinitialiser-code") {
+      const denied = await requireAdmin(req);
+      if (denied) return denied;
+      const nomCle = canonBoutique(body.nom_boutique);
+      if (!nomCle) return jsonResponse(req, { error: "Nom de boutique manquant" }, 400);
+      const ligne = await ligneAcces(supabaseAdmin, nomCle);
+      if (!ligne) {
+        return jsonResponse(req, { error: "Cette boutique n'a pas encore d'espace boutiquier actif." }, 404);
+      }
+      const code = genererCodePartage();
+      const maintenant = new Date();
+      const { error } = await supabaseAdmin
+        .from("acces_boutiquiers")
+        .update({
+          code_partage: code,
+          code_tentatives: 0,
+          code_revele_le: null,
+          code_visible_jusqua: null,
+          code_revele_jour: null,
+          code_revele_fois: 0,
+          maj_le: maintenant.toISOString(),
+        })
+        .eq("nom_cle", nomCle);
+      if (error) return jsonResponse(req, { error: "Réinitialisation impossible : " + error.message }, 500);
+      const appareilsRevoques = await revoquerAppareils(supabaseAdmin, nomCle, null);
+      return jsonResponse(req, {
+        success: true,
+        code,
+        nom_affiche: text(ligne.nom_affiche, 160) || nomCle,
+        appareils_revoques: appareilsRevoques,
+      });
+    }
+
     /* -------------------- 6. ADMIN : SUPPRIMER UNE BOUTIQUE ET SES TRACES -------------------- */
     // Suppression définitive demandée par l'exploitant : articles, abonnements
     // push, préférences/emails, accès boutique, notifications en attente et
@@ -872,6 +1108,7 @@ Deno.serve(async (req: Request) => {
       // 3) Accès boutique, journal des modifications et blocage éventuel.
       if (nomCle) {
         await purger("journal_articles", "nom_cle", [nomCle]);
+        await purger("appareils_boutique", "nom_cle", [nomCle]);
         const { error: erreurAcces } = await supabaseAdmin.from("acces_boutiquiers").delete().eq("nom_cle", nomCle);
         if (erreurAcces) console.error("[purge] acces_boutiquiers", erreurAcces.message);
         await purger("boutiques_bloquees", "nom_boutique", [nomCle, text(body.nom_boutique, 160)]);
