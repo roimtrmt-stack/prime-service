@@ -48,6 +48,40 @@ assert.match(acces, /action === "admin-reinitialiser-code"/);
 assert.match(acces, /requireAdmin\(req\)[\s\S]{0,400}?admin-reinitialiser-code|admin-reinitialiser-code[\s\S]{0,200}?requireAdmin\(req\)/);
 assert.match(acces, /purger\("appareils_boutique", "nom_cle"/);
 
+// --- Récupération du code perdu (push ou e-mail de secours) -----------------
+const emailModule = await read("supabase/functions/acces-boutiquier/email-code-secours.ts");
+const recuperationMigration = await read("supabase/migrations/202612010006_recuperation_code.sql");
+assert.match(acces, /action === "demander-recuperation"/);
+assert.match(acces, /action === "valider-recuperation"/);
+// Le code de secours n'est jamais stocké ni renvoyé en clair.
+assert.match(acces, /recuperation_hash: empreinte/);
+assert.match(acces, /await empreinteCodeSecours\(auth\.nomCle, code\)/);
+assert.doesNotMatch(acces, /recuperation_code: code/);
+// Envoi par notification push aux appareils de la boutique...
+assert.match(acces, /webpush\.sendNotification\(abonnement\.subscription, charge\)/);
+assert.match(acces, /Votre code de secours : \$\{code\}/);
+// ... ou par e-mail de secours (même chaîne que les e-mails de commande).
+assert.match(acces, /envoyerEmailCodeSecours\(/);
+assert.match(emailModule, /GMAIL_USER/);
+assert.match(emailModule, /RESEND_API_KEY/);
+assert.match(emailModule, /BREVO_API_KEY/);
+// Sans aucun canal, on refuse et on renvoie vers l'administrateur.
+assert.match(acces, /aucun_canal: true/);
+// Limites : 3 demandes/jour, 1 minute entre deux, 5 essais.
+assert.match(acces, /RECUPERATIONS_PAR_JOUR = 3/);
+assert.match(acces, /RECUPERATION_EXPIRE_MIN = 10/);
+assert.match(acces, /RECUPERATION_TENTATIVES_MAX = 5/);
+// Un code validé autorise l'appareil et réarme les révélations.
+assert.match(acces, /recuperation_hash: null,[\s\S]{0,1500}?enrolerAppareil/);
+assert.match(recuperationMigration, /recuperation_hash text/);
+assert.match(recuperationMigration, /recuperation_expire_le timestamp with time zone/);
+assert.match(recuperationMigration, /recuperation_demandes_jour integer/);
+
+assert.match(page, /id="blocRecuperation"/);
+assert.match(page, /action:"demander-recuperation"/);
+assert.match(page, /action:"valider-recuperation"/);
+assert.match(page, /window\.validerCodeSecours = validerCodeSecours;/);
+
 // --- Table ------------------------------------------------------------------
 assert.match(migration, /create table if not exists public\.appareils_boutique/);
 assert.match(migration, /empreinte text not null/);

@@ -1,5 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import webpush from "https://esm.sh/web-push@3.6.7";
 import { normalizeMaliPhone } from "./orange-sms.ts";
+import { envoyerEmailCodeSecours } from "./email-code-secours.ts";
 
 /* =====================================================================
    ACCÈS « MODE BOUTIQUIER » — espace privé du boutiquier concerné.
@@ -35,6 +37,15 @@ const ADMIN_EMAIL = (Deno.env.get("ADMIN_EMAIL") || "roimtrmt@gmail.com").toLowe
 const SEUIL_ARTICLES = 5;      // « plus de 5 articles » → 6 articles minimum
 const REVELATIONS_PAR_JOUR = 3;      // « Donne mon code » : 3 affichages par jour
 const DUREE_AFFICHAGE_CODE_MIN = 30; // le code affiché disparaît après 30 minutes
+const RECUPERATIONS_PAR_JOUR = 3;    // code de secours : 3 demandes par jour
+const RECUPERATION_EXPIRE_MIN = 10;  // le code de secours vit 10 minutes
+const RECUPERATION_TENTATIVES_MAX = 5;
+const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") || "";
+const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") || "";
+
+if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+  webpush.setVapidDetails("mailto:roimtrmt@gmail.com", VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+}
 const PRIX_MINIMUM = 1000;
 const SITE_ORIGIN = "https://roimtrmt-stack.github.io/prime-service";
 const ALLOWED_ORIGINS = new Set([
@@ -70,6 +81,28 @@ function text(value: unknown, max: number): string {
    majuscules pointent toujours vers la même boutique. */
 function canonBoutique(value: unknown): string {
   return text(value, 160).toLocaleLowerCase("fr-FR").replace(/\s+/g, " ");
+}
+
+/* Code de secours : 6 chiffres, jamais stocké en clair (empreinte SHA-256 liée
+   à la boutique). L'e-mail de secours est masqué dans les réponses. */
+function codeSecoursAleatoire(): string {
+  const tirage = crypto.getRandomValues(new Uint32Array(1));
+  return String(tirage[0] % 1_000_000).padStart(6, "0");
+}
+
+async function empreinteCodeSecours(nomCle: string, code: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`code-secours:${nomCle}:${code}`),
+  );
+  return [...new Uint8Array(digest)].map((octet) => octet.toString(16).padStart(2, "0")).join("");
+}
+
+function masquerEmail(email: string): string {
+  const [utilisateur, domaine] = email.split("@");
+  if (!utilisateur || !domaine) return "";
+  const debut = utilisateur.slice(0, 2);
+  return `${debut}${"•".repeat(Math.max(2, utilisateur.length - debut.length))}@${domaine}`;
 }
 
 function masquerTelephone(phone: string): string {
@@ -535,6 +568,210 @@ Deno.serve(async (req: Request) => {
         .is("revoque_le", null);
       if (error) return jsonResponse(req, { error: "Retrait impossible : " + error.message }, 500);
       return jsonResponse(req, { success: true, id: idAppareil });
+    }
+
+    /* -------------------- 1ter-quinquies. CODE DE SECOURS — DEMANDE -------------------- */
+    // Boutiquier qui a tout perdu (code oublié, téléphone changé) : le serveur
+    // envoie un code à 6 chiffres par notification push aux appareils de la
+    // boutique, ou à défaut par e-mail de secours. La requête elle-même ne
+    // prouve rien (le numéro est public), c'est la LECTURE du code qui prouve
+    // la possession : un attaquant peut déclencher l'envoi, jamais le lire.
+    if (action === "demander-recuperation") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      const ligne = auth.ligne as Record<string, unknown>;
+      const maintenant = new Date();
+      const jour = jourUtc();
+      const memesJour = text(ligne.recuperation_jour, 12) === jour;
+      const demandesJour = memesJour ? Number(ligne.recuperation_demandes_jour) || 0 : 0;
+      if (demandesJour >= RECUPERATIONS_PAR_JOUR) {
+        return jsonResponse(req, {
+          error: `Code de secours déjà demandé ${RECUPERATIONS_PAR_JOUR} fois aujourd'hui — réessayez demain ou demandez à l'administrateur de réinitialiser votre code.`,
+          limite_atteinte: true,
+        }, 429);
+      }
+      const derniereDemande = Date.parse(text(ligne.recuperation_derniere_demande, 40));
+      if (Number.isFinite(derniereDemande) && maintenant.getTime() - derniereDemande < 60_000) {
+        return jsonResponse(req, { error: "Patientez une minute avant de redemander un code de secours." }, 429);
+      }
+
+      // Canaux disponibles : appareils push de la boutique, e-mail de secours.
+      const digits = normalizeMaliPhone(auth.etat.telephone).replace(/\D/g, "").slice(-8);
+      const abonnements: Array<{ id: unknown; subscription: Record<string, unknown> }> = [];
+      if (digits) {
+        const { data } = await supabaseAdmin
+          .from("abonnements_push")
+          .select("id, subscription, telephone_boutique")
+          .not("telephone_boutique", "is", null)
+          .limit(1_000);
+        for (const abonne of (data || []) as Record<string, unknown>[]) {
+          const numero = normalizeMaliPhone(abonne.telephone_boutique).replace(/\D/g, "").slice(-8);
+          if (numero !== digits || !abonne.subscription) continue;
+          abonnements.push({ id: abonne.id, subscription: abonne.subscription as Record<string, unknown> });
+        }
+      }
+      let emailSecours = "";
+      if (digits) {
+        const { data: preference } = await supabaseAdmin
+          .from("preferences_notification")
+          .select("email_notification")
+          .eq("telephone_boutique", digits)
+          .maybeSingle();
+        const brut = text(preference?.email_notification, 160).toLowerCase();
+        if (EMAIL_VALIDE.test(brut)) emailSecours = brut;
+      }
+
+      if (abonnements.length === 0 && !emailSecours) {
+        return jsonResponse(req, {
+          error: "Aucun appareil ni e-mail de secours n'est enregistré pour cette boutique : demandez à l'administrateur de réinitialiser votre code.",
+          aucun_canal: true,
+        }, 409);
+      }
+
+      const code = codeSecoursAleatoire();
+      const empreinte = await empreinteCodeSecours(auth.nomCle, code);
+      const expiration = new Date(maintenant.getTime() + RECUPERATION_EXPIRE_MIN * 60 * 1000);
+      const { error: erreurDemande } = await supabaseAdmin
+        .from("acces_boutiquiers")
+        .update({
+          recuperation_hash: empreinte,
+          recuperation_expire_le: expiration.toISOString(),
+          recuperation_tentatives: 0,
+          recuperation_derniere_demande: maintenant.toISOString(),
+          recuperation_jour: jour,
+          recuperation_demandes_jour: demandesJour + 1,
+          maj_le: maintenant.toISOString(),
+        })
+        .eq("nom_cle", auth.nomCle);
+      if (erreurDemande) {
+        console.error("[recuperation] enregistrement impossible", erreurDemande.message);
+        return jsonResponse(req, { error: "Demande de code impossible pour le moment" }, 500);
+      }
+
+      let pushEnvoyes = 0;
+      if (abonnements.length > 0 && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+        const charge = JSON.stringify({
+          title: "🔑 Code de secours — Prime Service",
+          body: `Votre code de secours : ${code} — valable ${RECUPERATION_EXPIRE_MIN} minutes.`,
+          icon: `${SITE_ORIGIN}/icon-192.png`,
+          badge: `${SITE_ORIGIN}/icon-192.png`,
+          tag: "prime-service-code-secours",
+          renotify: true,
+          requireInteraction: true,
+          data: { url: `${SITE_ORIGIN}/mes-articles.html` },
+        });
+        for (const abonnement of abonnements) {
+          try {
+            await webpush.sendNotification(abonnement.subscription, charge);
+            pushEnvoyes += 1;
+          } catch (erreurPush) {
+            const statut = (erreurPush as { statusCode?: number } | null)?.statusCode;
+            // Appareil définitivement mort : on le retire pour les envois suivants.
+            if (statut === 404 || statut === 410) {
+              await supabaseAdmin.from("abonnements_push").delete().eq("id", abonnement.id);
+            }
+          }
+        }
+      }
+
+      let emailEnvoye = false;
+      let raisonEmail = "";
+      if (emailSecours) {
+        const resultat = await envoyerEmailCodeSecours({
+          destinataire: emailSecours,
+          boutique: auth.etat.nomAffiche,
+          code,
+          minutes: RECUPERATION_EXPIRE_MIN,
+        });
+        emailEnvoye = resultat.envoye;
+        raisonEmail = resultat.raison;
+      }
+
+      if (pushEnvoyes === 0 && !emailEnvoye) {
+        return jsonResponse(req, {
+          error: "Le code de secours n'a pas pu être envoyé. Réessayez dans un instant, ou demandez à l'administrateur de réinitialiser votre code.",
+          detail: raisonEmail || "notification non délivrée",
+        }, 502);
+      }
+
+      return jsonResponse(req, {
+        success: true,
+        envoye_push: pushEnvoyes,
+        envoye_email: emailEnvoye,
+        email_masque: emailSecours ? masquerEmail(emailSecours) : null,
+        expire_minutes: RECUPERATION_EXPIRE_MIN,
+      });
+    }
+
+    /* -------------------- 1ter-sexies. CODE DE SECOURS — VALIDATION -------------------- */
+    if (action === "valider-recuperation") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      const ligne = auth.ligne as Record<string, unknown>;
+      const empreinteAttendue = text(ligne.recuperation_hash, 80);
+      const expiration = Date.parse(text(ligne.recuperation_expire_le, 40));
+      if (!empreinteAttendue || !Number.isFinite(expiration) || Date.now() > expiration) {
+        return jsonResponse(req, { error: "Code de secours expiré ou inexistant — demandez-en un nouveau." }, 410);
+      }
+      const tentatives = Number(ligne.recuperation_tentatives) || 0;
+      if (tentatives >= RECUPERATION_TENTATIVES_MAX) {
+        return jsonResponse(req, { error: "Trop d'essais : demandez un nouveau code de secours." }, 429);
+      }
+      const saisi = text(body.code_secours, 10).replace(/\D/g, "");
+      const empreinteSaisie = await empreinteCodeSecours(auth.nomCle, saisi);
+      if (saisi.length !== 6 || empreinteSaisie !== empreinteAttendue) {
+        await supabaseAdmin
+          .from("acces_boutiquiers")
+          .update({ recuperation_tentatives: tentatives + 1 })
+          .eq("nom_cle", auth.nomCle);
+        return jsonResponse(req, {
+          error: "Code de secours incorrect.",
+          essais_restants: Math.max(0, RECUPERATION_TENTATIVES_MAX - tentatives - 1),
+        }, 403);
+      }
+
+      const code = text(ligne.code_partage, 12).toUpperCase() || genererCodePartage();
+      const maintenant = new Date();
+      const visibleJusqua = new Date(maintenant.getTime() + DUREE_AFFICHAGE_CODE_MIN * 60 * 1000).toISOString();
+      const { error: erreurValidation } = await supabaseAdmin
+        .from("acces_boutiquiers")
+        .update({
+          code_partage: code,
+          code_tentatives: 0,
+          code_revele_le: maintenant.toISOString(),
+          code_visible_jusqua: visibleJusqua,
+          code_revele_jour: jourUtc(),
+          code_revele_fois: 1,
+          // Le code de secours est à usage unique.
+          recuperation_hash: null,
+          recuperation_expire_le: null,
+          recuperation_tentatives: 0,
+          maj_le: maintenant.toISOString(),
+        })
+        .eq("nom_cle", auth.nomCle);
+      if (erreurValidation) {
+        console.error("[recuperation] validation impossible", erreurValidation.message);
+        return jsonResponse(req, { error: "Réouverture impossible pour le moment" }, 500);
+      }
+
+      let jetonCree: string | null = null;
+      try {
+        jetonCree = await enrolerAppareil(supabaseAdmin, auth.nomCle, body.appareil_nom);
+      } catch (erreurEnrolement) {
+        console.error(
+          "[appareils] enrôlement impossible",
+          erreurEnrolement instanceof Error ? erreurEnrolement.message : erreurEnrolement,
+        );
+      }
+      return jsonResponse(req, {
+        success: true,
+        code,
+        visible_jusqua: visibleJusqua,
+        reste_aujourdhui: REVELATIONS_PAR_JOUR - 1,
+        nom_affiche: auth.etat.nomAffiche,
+        telephone_masque: masquerTelephone(auth.etat.telephone),
+        appareil: jetonCree,
+      });
     }
 
     /* -------------------- 1ter-bis. RÉGÉNÉRER LE CODE (l'ancien cesse aussitôt) -------------------- */
