@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prime Service — Mes articles</title>
-<meta name="theme-color" content="#14532d">
+<meta name="theme-color" content="#7c2d12">
 <style>
   :root{
-    --vert:#16a34a; --vert-fonce:#14532d; --bleu:#2563eb; --rouge:#dc2626;
+    --vert:#c2410c; --vert-fonce:#7c2d12; --bleu:#2563eb; --rouge:#dc2626;
     --texte:#0f172a; --gris:#475569; --bord:#e2e8f0; --fond:#f6f8fb;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -35,7 +35,7 @@
   .carte h2{margin:0 0 8px;font-size:15px}
   .resume{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
   .compteur{
-    background:#ecfdf5;color:var(--vert-fonce);border:1px solid #bbf7d0;
+    background:#fff7ed;color:var(--vert-fonce);border:1px solid #fed7aa;
     border-radius:12px;padding:8px 12px;font-weight:800;font-size:13px;
   }
   .tel{font-size:13px;color:var(--gris)}
@@ -57,7 +57,7 @@
     padding:3px 9px;margin:0 0 8px;background:#fef2f2;color:var(--rouge);
     border:1px solid #fecaca;
   }
-  .etat.dispo{background:#ecfdf5;color:#15803d;border-color:#bbf7d0}
+  .etat.dispo{background:#fff7ed;color:#9a3412;border-color:#fed7aa}
   .champs{display:flex;gap:8px;margin-bottom:8px}
   .champs label{flex:1;font-size:11px;font-weight:700;color:var(--gris);display:block}
   .champs input{
@@ -88,7 +88,7 @@
   .vide{text-align:center;color:var(--gris);font-size:14px;padding:24px 8px}
   .masque{display:none !important}
   .code-bloc{
-    background:linear-gradient(135deg,#14532d,#166534);color:#fff;border-radius:14px;
+    background:linear-gradient(135deg,#7c2d12,#9a3412);color:#fff;border-radius:14px;
     padding:16px;margin-bottom:14px;
   }
   .code-valeur{
@@ -100,6 +100,12 @@
   .code-boutons button{background:rgba(255,255,255,.16);color:#fff;border:none}
   .separateur{display:flex;align-items:center;gap:10px;color:#94a3b8;font-size:12px;margin:16px 0}
   .separateur::before,.separateur::after{content:"";flex:1;height:1px;background:var(--bord)}
+
+  /* iPhone / iOS : empêche le zoom automatique sur les champs (la page ne
+     « saute » plus au focus) et stabilise le défilement. */
+  html { -webkit-text-size-adjust: 100%; }
+  body { overscroll-behavior-y: contain; overflow-x: hidden; }
+  input, textarea, select { font-size: 16px !important; }
 </style>
 </head>
 <body>
@@ -348,7 +354,7 @@
         var reste = Number(resultat.reste_aujourdhui) || 0;
         statut(reste > 0
           ? "✅ Code prêt. Vous pouvez encore l'afficher " + reste + " fois aujourd'hui."
-          : "✅ Code prêt. Dernier affichage de la journée.", "#16a34a", "statutCode");
+          : "✅ Code prêt. Dernier affichage de la journée.", "#c2410c", "statutCode");
       })
       .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutCode"); });
   }
@@ -393,7 +399,7 @@
     if(!code) return;
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(code).then(function(){
-        statut("📋 Code copié.", "#16a34a", "statutCode");
+        statut("📋 Code copié.", "#c2410c", "statutCode");
       }).catch(function(){ statut("Copie impossible — notez le code à la main.", "#dc2626", "statutCode"); });
     } else {
       statut("Copie non disponible — notez le code à la main.", "#475569", "statutCode");
@@ -560,7 +566,7 @@
         if(champStock && article.stock !== null) champStock.value = article.stock;
         majEtiquette(bloc, article);
         statut("✅ Article enregistré — prix " + fcfa(article.prix) +
-          (article.stock !== null ? ", stock " + article.stock : "") + ".", "#16a34a");
+          (article.stock !== null ? ", stock " + article.stock : "") + ".", "#c2410c");
       })
       .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626"); })
       .then(function(){
@@ -591,7 +597,7 @@
         }
         document.getElementById("compteurArticles").textContent =
           articles.length + (articles.length > 1 ? " articles" : " article");
-        statut("✅ « " + article.nom + " » supprimé.", "#16a34a");
+        statut("✅ « " + article.nom + " » supprimé.", "#c2410c");
       })
       .catch(function(erreur){
         statut("❌ " + erreur.message, "#dc2626");
@@ -615,7 +621,7 @@
         champ.value = resultat.email_secours || "";
         statut(resultat.email_secours
           ? "✅ E-mail de secours enregistré."
-          : "✅ E-mail de secours retiré.", "#16a34a", "statutEmail");
+          : "✅ E-mail de secours retiré.", "#c2410c", "statutEmail");
       })
       .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutEmail"); });
   }

@@ -409,7 +409,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   100% { transform: scale(1); }
 }
 .btn-ajouter.confirme{
-  background:#16a34a !important;
+  background:#c2410c !important;
   animation: confirmationAjout .3s ease;
 }
 
@@ -430,7 +430,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
 }
 .modale-boutons{ display:flex; gap:10px; margin-top:18px; }
 .btn-vert{
-  flex:1; background:#16a34a; color:var(--blanc); border:none;
+  flex:1; background:#c2410c; color:var(--blanc); border:none;
   padding:12px; border-radius:var(--rayon); cursor:pointer; font-weight:600;
 }
 .btn-rouge{
@@ -623,7 +623,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   width:100%;
 }
 .btn-reprendre{
-  background:#16a34a;
+  background:#c2410c;
   color:var(--blanc);
   border:none;
   padding:11px 16px;
@@ -635,9 +635,9 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
 /* ===================== MUR "RESERVE AUX ADMINISTRATEURS" ===================== */
 .connecte-en-tant-que{
   font-size:12.5px;
-  color:#16a34a;
-  background:#f0fdf4;
-  border:1px solid #bbf7d0;
+  color:#c2410c;
+  background:#fff7ed;
+  border:1px solid #fed7aa;
   border-radius:8px;
   padding:8px 10px;
   margin:0 0 12px;
@@ -879,8 +879,8 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
    RECONNAISSANCE AUTOMATIQUE DU BOUTIQUIER
    ========================================== */
 .carte-boutiquier-reconnu {
-  background: #f0fdf4;
-  border: 1.5px solid #86efac;
+  background: #fff7ed;
+  border: 1.5px solid #fdba74;
   border-radius: var(--rayon);
   padding: 14px 16px;
   margin: 16px 0;
@@ -896,7 +896,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
 .titre-boutiquier-reconnu {
   font-size: 15px;
   font-weight: 700;
-  color: #166534;
+  color: #9a3412;
   margin: 0;
   display: flex;
   align-items: center;
@@ -910,8 +910,8 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
 }
 .btn-modifier-infos-boutique {
   background: #ffffff;
-  border: 1px solid #16a34a;
-  color: #166534;
+  border: 1px solid #c2410c;
+  color: #9a3412;
   border-radius: 8px;
   padding: 5px 12px;
   font-size: 12px;
@@ -920,7 +920,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   transition: all 0.15s ease;
 }
 .btn-modifier-infos-boutique:hover {
-  background: #dcfce7;
+  background: #ffedd5;
 }
 
 
@@ -959,6 +959,12 @@ button, a, input, select, textarea, .carte-produit, .btn-ajouter, .btn-action, .
   pointer-events: none;
 }
 
+
+  /* iPhone / iOS : empêche le zoom automatique sur les champs (la page ne
+     « saute » plus au focus) et stabilise le défilement. */
+  html { -webkit-text-size-adjust: 100%; }
+  body { overscroll-behavior-y: contain; overflow-x: hidden; }
+  input, textarea, select { font-size: 16px !important; }
 </style>
 <link rel="icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3" integrity="sha384-l8ah+VgaWtk1mvOe9VC+OirC6qHFF4yH7l7mKRidV9MSti3E9F463bMp6ZVN4kuC" crossorigin="anonymous"></script>
@@ -1020,10 +1026,10 @@ button, a, input, select, textarea, .carte-produit, .btn-ajouter, .btn-action, .
       <!-- Reconnaissance automatique de la boutique -->
       <div id="blocBoutiquierReconnu" class="carte-boutiquier-reconnu" style="display:none;">
         <div class="entete-boutiquier-reconnu">
-          <p class="titre-boutiquier-reconnu">🏪 Boutique reconnue : <span id="nomBoutiqueReconnue" style="color:#15803d;"></span></p>
+          <p class="titre-boutiquier-reconnu">🏪 Boutique reconnue : <span id="nomBoutiqueReconnue" style="color:#9a3412;"></span></p>
         </div>
         <p id="detailsBoutiquierReconnu" class="details-boutiquier-reconnu"></p>
-        <p style="font-size:12px; color:#15803d; margin:6px 0 0;">✨ Vos coordonnées sont mémorisées. Ajoutez simplement vos articles !</p>
+        <p style="font-size:12px; color:#9a3412; margin:6px 0 0;">✨ Vos coordonnées sont mémorisées. Ajoutez simplement vos articles !</p>
       </div>
 
       <div id="sectionInfosBoutiquier">
@@ -1081,10 +1087,10 @@ button, a, input, select, textarea, .carte-produit, .btn-ajouter, .btn-action, .
       <h2>Demande envoyée !</h2>
       <p>Merci ! Prime Service va examiner vos articles et vous contactera si vos articles sont publiés sur le site.</p>
     </div>
-    <div id="bandeauModeBoutiquier" style="display:none;margin:16px auto 0;max-width:520px;background:#14532d;color:#ffffff;border-radius:14px;padding:16px;box-shadow:0 4px 16px rgba(15,23,42,0.18);text-align:left;">
+    <div id="bandeauModeBoutiquier" style="display:none;margin:16px auto 0;max-width:520px;background:#7c2d12;color:#ffffff;border-radius:14px;padding:16px;box-shadow:0 4px 16px rgba(15,23,42,0.18);text-align:left;">
       <div style="font-weight:800;font-size:15px;margin-bottom:6px;">🛍️ Mode boutiquier activé</div>
       <p style="margin:0 0 12px;font-size:13px;line-height:1.5;opacity:0.9;">Votre boutique a publié <strong>plus de 5 articles</strong>. Vous pouvez maintenant changer vos prix ou supprimer vos articles depuis une page dédiée.</p>
-      <a href="mes-articles.html" style="display:block;text-align:center;background:#16a34a;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px;border-radius:10px;">🛍️ Gérer mes articles</a>
+      <a href="mes-articles.html" style="display:block;text-align:center;background:#c2410c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px;border-radius:10px;">🛍️ Gérer mes articles</a>
     </div>
   </section>
 
@@ -1338,7 +1344,7 @@ async function ajouterPhoto(event){
 
   redessinerPhotos();
   if(statut){
-    statut.style.color = "#16a34a";
+    statut.style.color = "#c2410c";
     statut.textContent = `${photosAjoutees.length} article(s) prêt(s) à être envoyé(s).`;
   }
 }
@@ -1492,7 +1498,7 @@ function recupererPositionInscription(){
   const lngChamp = document.getElementById("lngInscription");
   if(positionGPSValide(latChamp?.value, lngChamp?.value)){
     statut.textContent = "✅ Position déjà récupérée.";
-    statut.style.color = "#16a34a";
+    statut.style.color = "#c2410c";
     return;
   }
   if(!navigator.geolocation) {
@@ -1507,7 +1513,7 @@ function recupererPositionInscription(){
       latChamp.value = position.coords.latitude;
       lngChamp.value = position.coords.longitude;
       statut.textContent = "✅ Position récupérée.";
-      statut.style.color = "#16a34a";
+      statut.style.color = "#c2410c";
     },
     (erreur) => {
       const bloque = erreur && erreur.code === 1;
@@ -2165,7 +2171,7 @@ function afficherSecoursEmailInscription(){
         <input id="champEmailInscription" type="email" inputmode="email" autocomplete="email" placeholder="exemple@gmail.com"
           style="width:100%;box-sizing:border-box;margin-top:6px;padding:11px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:14px;">
         <button type="button" onclick="enregistrerEmailInscription()"
-          style="display:block;width:100%;margin-top:9px;background:#16a34a;color:#fff;font-weight:700;padding:11px;border-radius:10px;font-size:14px;cursor:pointer;">
+          style="display:block;width:100%;margin-top:9px;background:#c2410c;color:#fff;font-weight:700;padding:11px;border-radius:10px;font-size:14px;cursor:pointer;">
           ✅ Confirmer que je veux mes alertes par e-mail
         </button>
         <p id="statutEmailInscription" style="font-size:12.5px;color:#4b5563;margin:8px 0 0;"></p>
@@ -2423,7 +2429,7 @@ async function connecterBoutiqueExistante(){
       telephone_masque: resultat.telephone_masque,
       code: code,
     }));
-    dire("✅ Connexion réussie — ouverture de vos articles…", "#16a34a");
+    dire("✅ Connexion réussie — ouverture de vos articles…", "#c2410c");
     window.location.href = "mes-articles.html";
   }catch(erreur){
     dire("❌ " + (erreur?.message || "Connexion impossible."), "#dc2626");
