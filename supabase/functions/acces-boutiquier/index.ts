@@ -289,7 +289,9 @@ Deno.serve(async (req: Request) => {
       const code = text(ligne.code_partage, 12).toUpperCase() || genererCodePartage();
       const maintenant = new Date();
       const visibleJusqua = new Date(maintenant.getTime() + DUREE_AFFICHAGE_CODE_MIN * 60 * 1000).toISOString();
-      const { error: erreurMaj } = await supabaseAdmin
+      // Mise à jour conditionnelle : deux clics simultanés ne peuvent pas
+      // consommer qu'une seule révélation (protection de la limite de 3/jour).
+      const { data: maj, error: erreurMaj } = await supabaseAdmin
         .from("acces_boutiquiers")
         .update({
           code_partage: code,
@@ -299,10 +301,15 @@ Deno.serve(async (req: Request) => {
           code_revele_fois: revelations + 1,
           maj_le: maintenant.toISOString(),
         })
-        .eq("nom_cle", auth.nomCle);
+        .eq("nom_cle", auth.nomCle)
+        .eq("code_revele_fois", Number(ligne.code_revele_fois) || 0)
+        .select("code_revele_fois");
       if (erreurMaj) {
         console.error("[code] enregistrement impossible", erreurMaj.message);
         return jsonResponse(req, { error: "Code indisponible pour le moment" }, 500);
+      }
+      if (!maj || maj.length === 0) {
+        return jsonResponse(req, { error: "Demande déjà en cours — réessayez dans un instant." }, 409);
       }
       return jsonResponse(req, {
         success: true,
