@@ -37,7 +37,7 @@ const ADMIN_EMAIL = (Deno.env.get("ADMIN_EMAIL") || "roimtrmt@gmail.com").toLowe
 const SEUIL_ARTICLES = 5;      // « plus de 5 articles » → 6 articles minimum
 const REVELATIONS_PAR_JOUR = 3;      // « Donne mon code » : 3 affichages par jour
 const DUREE_AFFICHAGE_CODE_MIN = 30; // le code affiché disparaît après 30 minutes
-const RECUPERATIONS_PAR_JOUR = 3;    // code de secours : 3 demandes par jour
+const RECUPERATION_ATTENTE_MIN = 60; // code de secours : une seule demande par heure
 const RECUPERATION_EXPIRE_MIN = 10;  // le code de secours vit 10 minutes
 const RECUPERATION_TENTATIVES_MAX = 5;
 const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") || "";
@@ -582,18 +582,26 @@ Deno.serve(async (req: Request) => {
       const ligne = auth.ligne as Record<string, unknown>;
       const maintenant = new Date();
       const jour = jourUtc();
-      const memesJour = text(ligne.recuperation_jour, 12) === jour;
-      const demandesJour = memesJour ? Number(ligne.recuperation_demandes_jour) || 0 : 0;
-      if (demandesJour >= RECUPERATIONS_PAR_JOUR) {
+      // Une seule demande par heure et par boutique : un inconnu qui connaît le
+      // nom et le numéro (publics) ne peut donc pas épuiser le droit du
+      // titulaire — au pire il décale sa demande d'une heure, pas d'un jour.
+      const derniereDemande = Date.parse(text(ligne.recuperation_derniere_demande, 40));
+      const attenteMs = RECUPERATION_ATTENTE_MIN * 60 * 1000;
+      if (Number.isFinite(derniereDemande) && maintenant.getTime() - derniereDemande < attenteMs) {
+        const minutesRestantes = Math.max(
+          1,
+          Math.ceil((attenteMs - (maintenant.getTime() - derniereDemande)) / 60_000),
+        );
         return jsonResponse(req, {
-          error: `Code de secours déjà demandé ${RECUPERATIONS_PAR_JOUR} fois aujourd'hui — réessayez demain ou demandez à l'administrateur de réinitialiser votre code.`,
+          error: `Un code de secours a déjà été demandé il y a moins d'une heure — réessayez dans ${minutesRestantes} minute(s), ou demandez à l'administrateur de réinitialiser votre code.`,
           limite_atteinte: true,
+          minutes_restantes: minutesRestantes,
         }, 429);
       }
-      const derniereDemande = Date.parse(text(ligne.recuperation_derniere_demande, 40));
-      if (Number.isFinite(derniereDemande) && maintenant.getTime() - derniereDemande < 60_000) {
-        return jsonResponse(req, { error: "Patientez une minute avant de redemander un code de secours." }, 429);
-      }
+      // Compteur du jour conservé pour le suivi (aucune limite quotidienne :
+      // c'est bien l'attente d'une heure qui s'applique).
+      const memesJour = text(ligne.recuperation_jour, 12) === jour;
+      const demandesJour = memesJour ? Number(ligne.recuperation_demandes_jour) || 0 : 0;
 
       // Canaux disponibles : appareils push de la boutique, e-mail de secours.
       const digits = normalizeMaliPhone(auth.etat.telephone).replace(/\D/g, "").slice(-8);

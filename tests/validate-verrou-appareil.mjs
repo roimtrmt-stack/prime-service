@@ -67,8 +67,9 @@ assert.match(emailModule, /RESEND_API_KEY/);
 assert.match(emailModule, /BREVO_API_KEY/);
 // Sans aucun canal, on refuse et on renvoie vers l'administrateur.
 assert.match(acces, /aucun_canal: true/);
-// Limites : 3 demandes/jour, 1 minute entre deux, 5 essais.
-assert.match(acces, /RECUPERATIONS_PAR_JOUR = 3/);
+// Limites : une seule demande par heure, 5 essais, validité 10 minutes.
+assert.match(acces, /RECUPERATION_ATTENTE_MIN = 60/);
+assert.match(acces, /minutes_restantes: minutesRestantes/);
 assert.match(acces, /RECUPERATION_EXPIRE_MIN = 10/);
 assert.match(acces, /RECUPERATION_TENTATIVES_MAX = 5/);
 // Un code validé autorise l'appareil et réarme les révélations.
