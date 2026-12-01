@@ -190,6 +190,7 @@ function numeroBoutiqueVerrouille(body: Record<string, unknown>): boolean {
 /* Code de partage : 6 caractères, sans I/L/O/0/1 pour éviter les confusions
    quand le titulaire le dicte à un autre gérant. */
 const ALPHABET_CODE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const EMAIL_VALIDE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 function genererCodePartage(): string {
   const octets = new Uint8Array(6);
@@ -348,6 +349,45 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    /* -------------------- 1quinquies. E-MAIL DE SECOURS DE LA BOUTIQUE -------------------- */
+    // Sert de repli quand aucun appareil de la boutique ne peut recevoir les
+    // notifications (vieil iPhone, Android sans services Google). Une adresse
+    // vide retire le repli sans toucher au push.
+    if (action === "email-secours") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
+        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
+      }
+      const email = text(body.email, 120).toLowerCase();
+      if (email && !EMAIL_VALIDE.test(email)) {
+        return jsonResponse(req, { error: "Adresse e-mail invalide" }, 400);
+      }
+      const digits = normalizeMaliPhone(auth.etat.telephone).replace(/\D/g, "").slice(-8);
+      if (!digits) return jsonResponse(req, { error: "Numéro de boutique invalide" }, 400);
+
+      const { data: existante } = await supabaseAdmin
+        .from("preferences_notification")
+        .select("mode_notification")
+        .eq("telephone_boutique", digits)
+        .maybeSingle();
+      const mode = text(existante?.mode_notification, 20) || "webpush";
+      const { error: erreurPref } = await supabaseAdmin
+        .from("preferences_notification")
+        .upsert({
+          telephone_boutique: digits,
+          nom_boutique: auth.etat.nomAffiche,
+          mode_notification: mode,
+          email_notification: email || null,
+          maj_le: new Date().toISOString(),
+        }, { onConflict: "telephone_boutique" });
+      if (erreurPref) {
+        console.error("[email secours] enregistrement impossible", erreurPref.message);
+        return jsonResponse(req, { error: "Enregistrement impossible" }, 500);
+      }
+      return jsonResponse(req, { success: true, email_secours: email || null });
+    }
+
     /* -------------------- 2. MES ARTICLES -------------------- */
     if (action === "mes-produits") {
       const auth = await authentifierBoutique(supabaseAdmin, body);
@@ -364,10 +404,24 @@ Deno.serve(async (req: Request) => {
       const mes = (data || [])
         .map((p) => p as unknown as Record<string, unknown>)
         .filter((p) => canonBoutique(p.nom_boutique) === auth.nomCle);
+      // Adresse de secours éventuellement enregistrée (repli quand le téléphone
+      // de la boutique ne peut pas recevoir les notifications).
+      const digitsPref = normalizeMaliPhone(auth.etat.telephone).replace(/\D/g, "").slice(-8);
+      let emailSecours: string | null = null;
+      if (digitsPref) {
+        const { data: pref } = await supabaseAdmin
+          .from("preferences_notification")
+          .select("email_notification")
+          .eq("telephone_boutique", digitsPref)
+          .maybeSingle();
+        const brut = text(pref?.email_notification, 120).toLowerCase();
+        if (EMAIL_VALIDE.test(brut)) emailSecours = brut;
+      }
       return jsonResponse(req, {
         success: true,
         nom_affiche: auth.etat.nomAffiche,
         telephone_masque: masquerTelephone(String((auth.ligne as { telephone_boutique?: string }).telephone_boutique || auth.etat.telephone)),
+        email_secours: emailSecours,
         produits: mes.map((p) => ({
           id: p.id,
           nom: p.nom,

@@ -196,6 +196,18 @@
       <p id="statut" class="zonne-statut"></p>
     </div>
 
+    <div class="carte">
+      <h2>📧 E-mail de secours</h2>
+      <p class="note" style="margin:0 0 10px;">
+        Utilisé <strong>seulement si votre téléphone ne peut pas recevoir les notifications</strong>
+        (vieil iPhone, Android sans services Google). Laissez vide pour le désactiver.
+      </p>
+      <input id="champEmailSecours" class="champ" type="email" inputmode="email"
+             autocomplete="email" placeholder="Ex : boutique@gmail.com">
+      <button class="btn-neutre" style="width:100%;" onclick="enregistrerEmailSecours()">💾 Enregistrer l'e-mail</button>
+      <p id="statutEmail" class="zonne-statut"></p>
+    </div>
+
     <div id="listeArticles"></div>
 
     <a class="btn-lien vert" href="inscription.html">📸 Publier un nouvel article</a>
@@ -425,6 +437,7 @@
         articles = resultat.produits || [];
         if(resultat.nom_affiche) document.getElementById("enteteBoutique").textContent = resultat.nom_affiche;
         if(resultat.telephone_masque) document.getElementById("telMasque").textContent = resultat.telephone_masque;
+        document.getElementById("champEmailSecours").value = resultat.email_secours || "";
         dessiner();
         statut("");
       })
@@ -587,6 +600,26 @@
       });
   }
 
+  function enregistrerEmailSecours(){
+    var champ = document.getElementById("champEmailSecours");
+    var email = (champ.value || "").trim().toLowerCase();
+    statut("⏳ Enregistrement…", "#475569", "statutEmail");
+    appel({
+      action:"email-secours",
+      nom_boutique: session.nom_affiche,
+      telephone: session.telephone,
+      code: session.code,
+      email: email
+    })
+      .then(function(resultat){
+        champ.value = resultat.email_secours || "";
+        statut(resultat.email_secours
+          ? "✅ E-mail de secours enregistré."
+          : "✅ E-mail de secours retiré.", "#16a34a", "statutEmail");
+      })
+      .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutEmail"); });
+  }
+
   function deconnecter(){
     if(!confirm("Quitter le mode boutiquier sur ce téléphone ?")) return;
     try{ localStorage.removeItem(CLE_SESSION_BOUTIQUIER); }catch(e){}
@@ -619,6 +652,7 @@
   window.copierCode = copierCode;
   window.cacherCode = cacherCode;
   window.deconnecter = deconnecter;
+  window.enregistrerEmailSecours = enregistrerEmailSecours;
   window.afficherEcranCode = afficherEcranCode;
 
   demarrer();
