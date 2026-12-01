@@ -1,0 +1,53 @@
+name: Appliquer les migrations Supabase
+
+# Applique les fichiers supabase/migrations/*.sql au projet, dans l'ordre,
+# via l'API de gestion Supabase (chaque migration part dans sa transaction et
+# entre dans l'historique). Aucun secret n'est stocké dans le dépôt : le jeton
+# est le secret SUPABASE_ACCESS_TOKEN déjà utilisé par le déploiement.
+#
+# Déclenchement manuel uniquement : une migration n'est jamais appliquée
+# automatiquement sur un simple push.
+
+on:
+  workflow_dispatch:
+    inputs:
+      seulement:
+        description: "Préfixe facultatif pour n'appliquer qu'une migration (ex. 202612010003)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  appliquer:
+    name: Appliquer les migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Vérifier le secret de déploiement
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "Secret SUPABASE_ACCESS_TOKEN manquant"; exit 1; }
+
+      - name: Appliquer les migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SEULEMENT: ${{ inputs.seulement }}
+        run: |
+          set -euo pipefail
+          if [ -n "$SEULEMENT" ]; then
+            node scripts/appliquer-migrations.mjs --seulement "$SEULEMENT"
+          else
+            node scripts/appliquer-migrations.mjs
+          fi
