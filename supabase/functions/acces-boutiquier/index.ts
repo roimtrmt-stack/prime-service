@@ -204,6 +204,46 @@ function jourUtc(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/* Journal des modifications (prix et stock) : une ligne par champ changé,
+   horodatée côté serveur. Jamais bloquant — un journal indisponible ne doit
+   pas empêcher l'enregistrement d'un article. */
+type LigneJournal = {
+  type: "prix" | "stock";
+  ancienne: string | null;
+  nouvelle: string | null;
+};
+
+async function journaliser(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  entree: {
+    nomCle: string;
+    nomBoutique: string;
+    produitId: number;
+    nomArticle: string;
+    lignes: LigneJournal[];
+  },
+): Promise<void> {
+  if (entree.lignes.length === 0) return;
+  try {
+    const maintenant = new Date().toISOString();
+    const { error } = await supabaseAdmin.from("journal_articles").insert(
+      entree.lignes.map((ligne) => ({
+        nom_cle: entree.nomCle,
+        nom_boutique: entree.nomBoutique,
+        produit_id: entree.produitId,
+        nom_article: entree.nomArticle,
+        type: ligne.type,
+        ancienne_valeur: ligne.ancienne,
+        nouvelle_valeur: ligne.nouvelle,
+        created_at: maintenant,
+      })),
+    );
+    if (error) console.error("[journal] enregistrement impossible", error.message);
+  } catch (erreur) {
+    console.error("[journal] enregistrement impossible", erreur instanceof Error ? erreur.message : erreur);
+  }
+}
+
 /* Comparaison à temps constant : le code est le vrai secret d'écriture de la
    boutique (le numéro, lui, est public dans le catalogue). */
 function codeFourniValide(ligne: Record<string, unknown>, code: unknown): boolean {
@@ -317,6 +357,56 @@ Deno.serve(async (req: Request) => {
         code,
         visible_jusqua: visibleJusqua,
         reste_aujourdhui: REVELATIONS_PAR_JOUR - (revelations + 1),
+        nom_affiche: auth.etat.nomAffiche,
+        telephone_masque: masquerTelephone(auth.etat.telephone),
+      });
+    }
+
+    /* -------------------- 1ter-bis. RÉGÉNÉRER LE CODE (l'ancien cesse aussitôt) -------------------- */
+    // Rotation du code : le titulaire (ou un gérant déjà déverrouillé) remplace
+    // le code partagé. La vérification compare toujours la valeur en base :
+    // l'ancien code cesse donc de fonctionner à la seconde de l'enregistrement.
+    // Le code actuel est exigé (le numéro de la boutique est public, il ne peut
+    // pas servir d'autorisation pour invalider le code d'autrui).
+    if (action === "regenerer-code") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
+        return jsonResponse(req, {
+          error: "Code actuel incorrect — impossible de le régénérer depuis cet appareil.",
+          code_requis: true,
+        }, 403);
+      }
+      const code = genererCodePartage();
+      const maintenant = new Date();
+      const visibleJusqua = new Date(maintenant.getTime() + DUREE_AFFICHAGE_CODE_MIN * 60 * 1000).toISOString();
+      const { data: maj, error: erreurMaj } = await supabaseAdmin
+        .from("acces_boutiquiers")
+        .update({
+          code_partage: code,
+          code_tentatives: 0,
+          // Le nouveau code est affiché aussitôt (30 min) : ce premier affichage
+          // compte dans la limite de 3 par jour, et le compteur repart de 1.
+          code_revele_le: maintenant.toISOString(),
+          code_visible_jusqua: visibleJusqua,
+          code_revele_jour: jourUtc(),
+          code_revele_fois: 1,
+          maj_le: maintenant.toISOString(),
+        })
+        .eq("nom_cle", auth.nomCle)
+        .select("code_partage");
+      if (erreurMaj) {
+        console.error("[code] rotation impossible", erreurMaj.message);
+        return jsonResponse(req, { error: "Nouveau code impossible à générer pour le moment" }, 500);
+      }
+      if (!maj || maj.length === 0) {
+        return jsonResponse(req, { error: "Boutique introuvable" }, 404);
+      }
+      return jsonResponse(req, {
+        success: true,
+        code,
+        visible_jusqua: visibleJusqua,
+        reste_aujourdhui: REVELATIONS_PAR_JOUR - 1,
         nom_affiche: auth.etat.nomAffiche,
         telephone_masque: masquerTelephone(auth.etat.telephone),
       });
@@ -494,7 +584,73 @@ Deno.serve(async (req: Request) => {
         .select("id, nom, prix, stock, masque")
         .single();
       if (erreurUpdate) return jsonResponse(req, { error: "Enregistrement impossible : " + erreurUpdate.message }, 500);
+
+      // Journal : uniquement les valeurs réellement modifiées, avec l'heure.
+      const lignesJournal: LigneJournal[] = [];
+      if (changements.prix !== undefined && Number(produit.prix) !== Number(changements.prix)) {
+        lignesJournal.push({
+          type: "prix",
+          ancienne: String(Math.round(Number(produit.prix) || 0)),
+          nouvelle: String(changements.prix),
+        });
+      }
+      if (changements.stock !== undefined && Number(produit.stock) !== Number(changements.stock)) {
+        lignesJournal.push({
+          type: "stock",
+          ancienne: produit.stock === null || produit.stock === undefined ? null : String(produit.stock),
+          nouvelle: String(changements.stock),
+        });
+      }
+      await journaliser(supabaseAdmin, {
+        nomCle: auth.nomCle,
+        nomBoutique: auth.etat.nomAffiche,
+        produitId: Number(produit.id),
+        nomArticle: text(changements.nom, 160) || text(produit.nom, 160),
+        lignes: lignesJournal,
+      });
+
       return jsonResponse(req, { success: true, produit: misAJour });
+    }
+
+    /* -------------------- 3ter. JOURNAL DES MODIFICATIONS (prix et stock) -------------------- */
+    if (action === "journal-articles") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
+        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
+      }
+      const limiteDemandee = Number(body.limite);
+      const limite = Number.isFinite(limiteDemandee)
+        ? Math.min(Math.max(Math.round(limiteDemandee), 1), 50)
+        : 20;
+      const { data, error } = await supabaseAdmin
+        .from("journal_articles")
+        .select("type, nom_article, ancienne_valeur, nouvelle_valeur, created_at")
+        .eq("nom_cle", auth.nomCle)
+        .order("created_at", { ascending: false })
+        .limit(limite);
+      if (error) {
+        // Table absente (migration non appliquée) : journal simplement vide,
+        // l'écran des articles continue de fonctionner.
+        return jsonResponse(req, { success: true, entrees: [] });
+      }
+      return jsonResponse(req, {
+        success: true,
+        entrees: (data || []).map((ligne) => {
+          const entree = ligne as unknown as Record<string, unknown>;
+          return {
+            type: text(entree.type, 12) === "stock" ? "stock" : "prix",
+            nom_article: text(entree.nom_article, 160),
+            ancienne_valeur: entree.ancienne_valeur === null || entree.ancienne_valeur === undefined
+              ? null
+              : text(entree.ancienne_valeur, 40),
+            nouvelle_valeur: entree.nouvelle_valeur === null || entree.nouvelle_valeur === undefined
+              ? null
+              : text(entree.nouvelle_valeur, 40),
+            created_at: text(entree.created_at, 40),
+          };
+        }),
+      });
     }
 
     /* -------------------- 3bis. SUPPRIMER UN ARTICLE -------------------- */
@@ -713,8 +869,9 @@ Deno.serve(async (req: Request) => {
       await purger("notifications_boutiquiers", "telephone_boutique", listeNumeros);
       await purger("suivis_notifications_boutiquiers", "telephone_boutique", listeNumeros);
 
-      // 3) Accès boutique et blocage éventuel.
+      // 3) Accès boutique, journal des modifications et blocage éventuel.
       if (nomCle) {
+        await purger("journal_articles", "nom_cle", [nomCle]);
         const { error: erreurAcces } = await supabaseAdmin.from("acces_boutiquiers").delete().eq("nom_cle", nomCle);
         if (erreurAcces) console.error("[purge] acces_boutiquiers", erreurAcces.message);
         await purger("boutiques_bloquees", "nom_boutique", [nomCle, text(body.nom_boutique, 160)]);

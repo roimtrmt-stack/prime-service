@@ -98,6 +98,16 @@
   .code-mini{font-size:12px;opacity:.85;text-align:center}
   .code-boutons{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
   .code-boutons button{background:rgba(255,255,255,.16);color:#fff;border:none}
+  .journal-ligne{
+    display:flex;gap:10px;align-items:flex-start;padding:8px 0;
+    border-bottom:1px solid #f1f5f9;
+  }
+  .journal-ligne:last-child{border-bottom:none}
+  .journal-icone{font-size:16px;line-height:1.4;flex:0 0 20px;text-align:center}
+  .journal-corps{flex:1;min-width:0}
+  .journal-titre{font-size:13px;font-weight:700;margin:0;overflow-wrap:anywhere}
+  .journal-detail{font-size:12px;color:var(--gris);margin:2px 0 0}
+  .journal-heure{font-size:11px;color:#94a3b8;white-space:nowrap;padding-top:2px}
   .separateur{display:flex;align-items:center;gap:10px;color:#94a3b8;font-size:12px;margin:16px 0}
   .separateur::before,.separateur::after{content:"";flex:1;height:1px;background:var(--bord)}
 
@@ -170,6 +180,11 @@
         « Donne mon code » affiche le code <strong>3 fois par jour maximum</strong> et l'envoie en
         notification : il disparaît au bout de <strong>30 minutes</strong>.
       </p>
+      <button id="btnRegenerer" class="btn-neutre" style="width:100%;margin-top:10px;padding:11px;" onclick="regenererCode()">🔄 Régénérer le code</button>
+      <p class="note" style="margin-top:8px;">
+        Crée un nouveau code pour votre boutique : <strong>l'ancien cesse de fonctionner immédiatement</strong>.
+        À utiliser si le code a été partagé avec une personne que vous ne voulez plus autoriser.
+      </p>
       <p id="statutCode" class="zonne-statut"></p>
     </div>
 
@@ -212,6 +227,17 @@
              autocomplete="email" placeholder="Ex : boutique@gmail.com">
       <button class="btn-neutre" style="width:100%;" onclick="enregistrerEmailSecours()">💾 Enregistrer l'e-mail</button>
       <p id="statutEmail" class="zonne-statut"></p>
+    </div>
+
+    <div class="carte">
+      <div class="resume">
+        <h2 style="margin:0;flex:1;">🕘 Journal des modifications</h2>
+        <span class="compteur" id="compteurJournal"></span>
+      </div>
+      <p class="note" style="margin:6px 0 4px;">
+        Prix et stock, du plus récent au plus ancien — avec l'heure du changement.
+      </p>
+      <div id="listeJournal"><div class="vide">⏳ Chargement…</div></div>
     </div>
 
     <div id="listeArticles"></div>
@@ -359,6 +385,49 @@
       .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutCode"); });
   }
 
+  /* Régénération du code : l'ancien cesse de fonctionner immédiatement côté
+     serveur. Le code actuel est exigé (le numéro de la boutique est public). */
+  function regenererCode(){
+    if(!session){ montrer("ecranAccueil"); return; }
+    if(!session.code){
+      statut("Saisissez d'abord votre code actuel pour le régénérer.", "#dc2626", "statutCode");
+      document.getElementById("champCode").focus();
+      return;
+    }
+    var confirme = confirm(
+      "Régénérer le code de la boutique ?\n\n" +
+      "L'ancien code cesse de fonctionner immédiatement. Les gérants qui l'utilisaient " +
+      "devront recevoir le nouveau."
+    );
+    if(!confirme) return;
+    var bouton = document.getElementById("btnRegenerer");
+    if(bouton){ bouton.disabled = true; bouton.textContent = "⏳ Génération…"; }
+    statut("⏳ Nouveau code en cours de création…", "#475569", "statutCode");
+    appel({
+      action:"regenerer-code",
+      nom_boutique: session.nom_affiche,
+      telephone: session.telephone,
+      code: session.code
+    })
+      .then(function(resultat){
+        session.code = resultat.code;
+        enregistrerSession();
+        document.getElementById("champCode").value = resultat.code;
+        afficherCodeRevele(resultat.code, resultat.visible_jusqua);
+        statut("✅ Nouveau code actif — l'ancien ne fonctionne plus.", "#ea580c", "statutCode");
+      })
+      .catch(function(erreur){
+        statut("❌ " + erreur.message, "#dc2626", "statutCode");
+        if(/code/i.test(erreur.message)){
+          session.code = null;
+          enregistrerSession();
+        }
+      })
+      .then(function(){
+        if(bouton){ bouton.disabled = false; bouton.textContent = "🔄 Régénérer le code"; }
+      });
+  }
+
   function afficherCodeRevele(code, visibleJusqua){
     var bloc = document.getElementById("blocCodeRevele");
     bloc.classList.remove("masque");
@@ -445,6 +514,7 @@
         if(resultat.telephone_masque) document.getElementById("telMasque").textContent = resultat.telephone_masque;
         document.getElementById("champEmailSecours").value = resultat.email_secours || "";
         dessiner();
+        chargerJournal();
         statut("");
       })
       .catch(function(erreur){
@@ -567,6 +637,7 @@
         majEtiquette(bloc, article);
         statut("✅ Article enregistré — prix " + fcfa(article.prix) +
           (article.stock !== null ? ", stock " + article.stock : "") + ".", "#ea580c");
+        chargerJournal();
       })
       .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626"); })
       .then(function(){
@@ -604,6 +675,61 @@
         bouton.disabled = false;
         bouton.textContent = "🗑️ Supprimer";
       });
+  }
+
+  /* ---------- Journal des modifications (prix et stock) ---------- */
+  function chargerJournal(){
+    var zone = document.getElementById("listeJournal");
+    if(!zone || !session || !session.code) return;
+    appel({
+      action:"journal-articles",
+      nom_boutique: session.nom_affiche,
+      telephone: session.telephone,
+      code: session.code,
+      limite: 20
+    })
+      .then(function(resultat){ dessinerJournal(resultat.entrees || []); })
+      .catch(function(){
+        zone.innerHTML = '<div class="vide">Journal indisponible pour le moment.</div>';
+      });
+  }
+
+  function dessinerJournal(entrees){
+    var zone = document.getElementById("listeJournal");
+    if(!zone) return;
+    document.getElementById("compteurJournal").textContent = entrees.length
+      ? entrees.length + (entrees.length > 1 ? " modifications" : " modification")
+      : "";
+    if(!entrees.length){
+      zone.innerHTML = '<div class="vide">Aucune modification enregistrée pour le moment.</div>';
+      return;
+    }
+    zone.innerHTML = "";
+    entrees.forEach(function(entree){
+      var horodatage = "";
+      var date = new Date(entree.created_at);
+      if(!isNaN(date.getTime())){
+        horodatage = date.toLocaleDateString("fr-FR", { day:"2-digit", month:"2-digit" }) +
+          " à " + date.toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit" });
+      }
+      var estStock = entree.type === "stock";
+      var ancienne = entree.ancienne_valeur === null || entree.ancienne_valeur === undefined || entree.ancienne_valeur === ""
+        ? "?"
+        : (estStock ? entree.ancienne_valeur : fcfa(entree.ancienne_valeur));
+      var nouvelle = estStock ? entree.nouvelle_valeur : fcfa(entree.nouvelle_valeur);
+
+      var ligne = document.createElement("div");
+      ligne.className = "journal-ligne";
+      ligne.innerHTML =
+        '<span class="journal-icone">' + (estStock ? "📦" : "🏷️") + '</span>' +
+        '<div class="journal-corps">' +
+          '<p class="journal-titre">' + echapper(entree.nom_article || "Article") + ' — ' +
+            (estStock ? "Stock" : "Prix") + '</p>' +
+          '<p class="journal-detail">' + echapper(ancienne) + " → " + echapper(nouvelle) + '</p>' +
+        '</div>' +
+        '<span class="journal-heure">' + echapper(horodatage) + '</span>';
+      zone.appendChild(ligne);
+    });
   }
 
   function enregistrerEmailSecours(){
@@ -659,6 +785,7 @@
   window.cacherCode = cacherCode;
   window.deconnecter = deconnecter;
   window.enregistrerEmailSecours = enregistrerEmailSecours;
+  window.regenererCode = regenererCode;
   window.afficherEcranCode = afficherEcranCode;
 
   demarrer();
