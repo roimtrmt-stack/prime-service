@@ -244,7 +244,18 @@
   })
     .then(function(reponse){
       return reponse.json().catch(function(){ return {}; }).then(function(donnees){
-        if(!reponse.ok || !donnees.success) throw new Error(donnees.error || "Page indisponible.");
+        if(!reponse.ok || !donnees.success){
+          // Un échec réseau (hors ligne, coupure) revient ici en 503 sans corps :
+          // le serveur n'a alors rien dit, ce n'est PAS un lien expiré. On le
+          // distingue pour ne plus afficher un « Page indisponible » trompeur.
+          var message = donnees.error || "";
+          if(!message){
+            message = (reponse.status === 503 || reponse.status === 0)
+              ? "Connexion momentanément impossible. Vérifiez votre réseau, puis rouvrez la notification."
+              : "Page indisponible (code " + reponse.status + "). Rouvrez la notification ou réessayez dans un instant.";
+          }
+          throw new Error(message);
+        }
         return donnees;
       });
     })

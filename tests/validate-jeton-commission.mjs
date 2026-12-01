@@ -2,6 +2,8 @@
 // décodée en UTF-8 (un nom de boutique accentué ne doit pas être déformé).
 // Le test rejoue exactement les helpers des deux fonctions Deno.
 import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+import { stripTypeScriptTypes } from "node:module";
 
 let erreurs = 0;
 
@@ -99,6 +101,36 @@ verifier(srcAvertir.includes("new TextEncoder().encode(charge)"), "avertir-commi
 verifier(srcAvertir.includes("commission-boutique.html?t="), "la notification pointe vers la page commission");
 verifier(/e: expiration/.test(srcAvertir), "la notification inscrit une date d'expiration dans le jeton");
 verifier(srcAvertir.includes("VALIDITE_LIEN_JOURS"), "la durée de validité du lien est explicite côté serveur");
+
+/* --- CORS : l'en-tête doit contenir l'origine SEULE, sans chemin -----------
+   Un « Access-Control-Allow-Origin: https://…github.io/prime-service » ne
+   correspond à aucune origine : le navigateur bloque la réponse et la page
+   affiche « Page indisponible » alors que le lien est valide. */
+const debutCors = srcCommission.indexOf("const ORIGINE_SITE");
+const finCors = srcCommission.indexOf("function jsonResponse");
+verifier(debutCors >= 0 && finCors > debutCors, "bloc CORS de commission-boutique localisé");
+// Le bloc extrait lit aussi les variables d'environnement Deno : on les simule.
+const contexte = vm.createContext({ Headers, URL, Set, Deno: { env: { get: () => "" } } });
+vm.runInContext(
+  stripTypeScriptTypes(srcCommission.slice(debutCors, finCors)),
+  contexte,
+);
+const entetes = (origine) => vm.runInContext(
+  `corsHeaders({ headers: new Headers({ origin: ${JSON.stringify(origine)} }) })`,
+  contexte,
+).get("access-control-allow-origin");
+
+const depuisSite = entetes("https://roimtrmt-stack.github.io");
+verifier(depuisSite === "https://roimtrmt-stack.github.io", `origine du site acceptée telle quelle (obtenu : ${depuisSite})`);
+verifier(!depuisSite.includes("/prime-service"), "l'en-tête CORS ne contient jamais le chemin du site");
+verifier(entetes("https://primeservice.netlify.app") === "https://primeservice.netlify.app", "ancien domaine Netlify toujours accepté");
+verifier(entetes("https://pirate.example") === "https://roimtrmt-stack.github.io", "origine inconnue : on renvoie l'origine du site (donc bloquée)");
+
+/* --- La page distingue « lien expiré » de « connexion impossible » -------- */
+const srcPage = await readFile("commission-boutique.html", "utf8");
+verifier(srcPage.includes("Connexion momentanément impossible"), "la page explique un échec réseau au lieu de « Page indisponible »");
+verifier(srcPage.includes("Rouvrez la notification ou réessayez"), "la page donne une action en cas de panne passagère");
+verifier(!/throw new Error\(donnees\.error \|\| "Page indisponible\."\)/.test(srcPage), "le message fourre-tout « Page indisponible » n'est plus la seule explication");
 
 if (erreurs > 0) {
   console.error(`\n${erreurs} problème(s) détecté(s).`);

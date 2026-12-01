@@ -10,7 +10,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
    - commission : somme des commissions réellement dues, par jour.
    ===================================================================== */
 
-const SITE_ORIGIN = "https://roimtrmt-stack.github.io/prime-service";
+/* Le site est publié sous /prime-service, mais une ORIGINE ne contient jamais
+   de chemin : l'en-tête CORS doit valoir exactement
+   « https://roimtrmt-stack.github.io ». Avec le chemin, aucune origine ne
+   correspondait, le navigateur bloquait la réponse et la page affichait
+   « Page indisponible » alors que le lien était parfaitement valide. */
+const ORIGINE_SITE = "https://roimtrmt-stack.github.io";
+const ORIGINES_AUTORISEES = new Set([ORIGINE_SITE, "https://primeservice.netlify.app"]);
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 // Numéro Orange Money du propriétaire, fixé côté serveur (jamais modifiable
@@ -22,7 +28,7 @@ const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août"
 function corsHeaders(req: Request): Headers {
   const origin = req.headers.get("origin") || "";
   return new Headers({
-    "Access-Control-Allow-Origin": origin === SITE_ORIGIN ? origin : SITE_ORIGIN,
+    "Access-Control-Allow-Origin": ORIGINES_AUTORISEES.has(origin) ? origin : ORIGINE_SITE,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Vary": "Origin",
