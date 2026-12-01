@@ -35,6 +35,9 @@ jobs:
       - name: Vérifier la publication multi-produit
         run: node tests/validate-multi-product-publish.mjs
 
+      - name: Vérifier le jeton de la page commission (noms accentués)
+        run: node tests/validate-jeton-commission.mjs
+
       - name: Vérifier la propreté du diff
         run: git diff --check
 

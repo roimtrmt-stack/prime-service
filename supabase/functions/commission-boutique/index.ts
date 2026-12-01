@@ -62,11 +62,29 @@ function base64url(octets: Uint8Array): string {
   return btoa(binaire).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function base64urlVersTexte(valeur: string): string | null {
+/* atob() renvoie une chaîne « latin1 » : un nom accentué (Élégance, Création…)
+   y devient illisible et ne correspondrait plus au catalogue. On récupère donc
+   les OCTETS puis on les décode en UTF-8, exactement comme à l'encodage. */
+function base64urlVersOctets(valeur: string): Uint8Array | null {
   try {
     const normalise = valeur.replace(/-/g, "+").replace(/_/g, "/");
     const complete = normalise + "=".repeat((4 - (normalise.length % 4)) % 4);
-    return atob(complete);
+    const binaire = atob(complete);
+    const octets = new Uint8Array(binaire.length);
+    for (let index = 0; index < binaire.length; index++) {
+      octets[index] = binaire.charCodeAt(index);
+    }
+    return octets;
+  } catch {
+    return null;
+  }
+}
+
+function base64urlVersTexte(valeur: string): string | null {
+  const octets = base64urlVersOctets(valeur);
+  if (!octets) return null;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(octets);
   } catch {
     return null;
   }
