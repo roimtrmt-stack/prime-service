@@ -38,6 +38,9 @@ const imageQueueLockMigration = await read("supabase/migrations/202608220011_loc
 const supabaseConfig = await read("supabase/config.toml");
 const envExample = await read("supabase/functions/.env.example");
 const deployWorkflow = await read(".github/workflows/deploy-functions.yml");
+const alerteFunction = await read("supabase/functions/alerte-boutique-injoignable/index.ts");
+const alerteMigration = await read("supabase/migrations/202612010001_alerte_boutiques_injoignables.sql");
+const canalBlocageMigration = await read("supabase/migrations/202612010002_bloquer_publication_sans_canal.sql");
 
 function inlineScripts(html) {
   return [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
@@ -413,4 +416,25 @@ assert.match(imageQueueLockMigration, /Aucun acces public file images/);
 assert.match(imageQueueLockMigration, /using \(false\)/);
 assert.match(imageQueueLockMigration, /with check \(false\)/);
 
-console.log("OK: frontend syntax, secure order path, push preserved, Orange SMS paths, owner-only inscription path and Storage upload checks");
+// Boutiques injoignables : contrôle quotidien (Discord) + publication bloquée
+// tant qu'aucun canal (push ou e-mail) n'est actif.
+assert.match(alerteFunction, /DISCORD_WEBHOOK_ADMIN/);
+assert.match(alerteFunction, /CLE_ALERTE = "boutiques-injoignables"/);
+assert.match(alerteFunction, /notifications_boutiquiers/);
+assert.match(alerteFunction, /debutSemaine/);
+assert.match(alerteFunction, /email_envoye_le/);
+assert.match(alerteFunction, /preferences_notification/);
+assert.match(alerteFunction, /abonnements_push/);
+assert.match(alerteMigration, /alertes_quotidiennes/);
+assert.match(alerteMigration, /enable row level security/);
+assert.match(alerteMigration, /cron\.schedule/);
+assert.match(alerteMigration, /'0 8 \* \* \*'/);
+assert.match(alerteMigration, /alerte-boutique-injoignable/);
+assert.match(canalBlocageMigration, /security definer/);
+assert.match(canalBlocageMigration, /role_appel not in \('anon', 'authenticated'\)/);
+assert.match(canalBlocageMigration, /before insert on public\.produits/);
+assert.match(canalBlocageMigration, /Boutique injoignable/);
+assert.match(index, /boutique injoignable/);
+assert.match(deployWorkflow, /alerte-boutique-injoignable/);
+
+console.log("OK: frontend syntax, secure order path, push preserved, Orange SMS paths, owner-only inscription path, unreachable-shop control and Storage upload checks");

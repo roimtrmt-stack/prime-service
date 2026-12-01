@@ -114,3 +114,9 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: supabase functions deploy commission-boutique --remote="$SUPABASE_PROJECT_REF" --yes --no-verify-jwt
+
+      - name: Déployer alerte-boutique-injoignable
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: supabase functions deploy alerte-boutique-injoignable --remote="$SUPABASE_PROJECT_REF" --yes

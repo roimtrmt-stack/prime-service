@@ -4666,7 +4666,14 @@ async function publierArticle(event){
   } catch(erreur){
     console.error(erreur);
     statutPublication.style.color = "#dc2626";
-    statutPublication.textContent = "❌ Échec de l'enregistrement. Vérifiez votre connexion internet (surtout pour l'envoi de la photo) et réessayez.";
+    // Le serveur refuse volontairement la publication quand la boutique n'a
+    // aucun canal d'alerte (ni push, ni e-mail) : message explicite plutôt
+    // qu'un échec réseau incompréhensible.
+    if(String(erreur?.message || "").toLocaleLowerCase("fr-FR").includes("boutique injoignable")){
+      statutPublication.textContent = "⛔ Publication bloquée : cette boutique ne recevrait aucune alerte de commande. Ouvrez Prime Service sur son téléphone, autorisez les notifications (ou enregistrez un e-mail de secours dans « Mes articles »), puis republiez.";
+    } else {
+      statutPublication.textContent = "❌ Échec de l'enregistrement. Vérifiez votre connexion internet (surtout pour l'envoi de la photo) et réessayez.";
+    }
   } finally {
     boutonPublier.disabled = false;
   }
