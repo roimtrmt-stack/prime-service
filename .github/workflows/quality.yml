@@ -44,6 +44,9 @@ jobs:
       - name: Vérifier le verrou par appareil du code boutique
         run: node tests/validate-verrou-appareil.mjs
 
+      - name: Vérifier les calculs de semaine et la courbe de croissance
+        run: node tests/validate-fonctions-semaine.mjs
+
       - name: Vérifier la propreté du diff
         run: git diff --check
 
