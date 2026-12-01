@@ -709,7 +709,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
 .notification-client-livraison{ margin-top:9px; padding:8px; border-radius:11px; background:#eff6ff; color:#1e3a8a; font-size:12px; line-height:1.35; }
 .notification-client-livraison a{ color:#1d4ed8; font-weight:800; text-decoration:underline; }
 .notification-client-appels{ display:grid; gap:7px; margin-top:9px; }
-.notification-client-appel{ display:flex; align-items:center; justify-content:center; min-height:36px; padding:8px 10px; border-radius:10px; background:#c2410c; color:#fff !important; font-size:12px; font-weight:800; text-decoration:none !important; box-shadow:0 2px 0 #9a3412; }
+.notification-client-appel{ display:flex; align-items:center; justify-content:center; min-height:36px; padding:8px 10px; border-radius:10px; background:#ea580c; color:#fff !important; font-size:12px; font-weight:800; text-decoration:none !important; box-shadow:0 2px 0 #9a3412; }
 .notification-client-appel:active{ transform:translateY(1px); box-shadow:0 1px 0 #9a3412; }
 .verrouillage-page-merci{
   margin:7px 0 10px;
@@ -802,7 +802,7 @@ body.merci-client-verrouillee .btn-options{
   100% { transform: scale(1); }
 }
 .btn-ajouter.confirme{
-  background:#c2410c !important;
+  background:#ea580c !important;
   animation: confirmationAjout .3s ease;
 }
 
@@ -823,7 +823,7 @@ body.merci-client-verrouillee .btn-options{
 }
 .modale-boutons{ display:flex; gap:10px; margin-top:18px; }
 .btn-vert{
-  flex:1; background:#c2410c; color:var(--blanc); border:none;
+  flex:1; background:#ea580c; color:var(--blanc); border:none;
   padding:12px; border-radius:var(--rayon); cursor:pointer; font-weight:600;
 }
 .btn-rouge{
@@ -1129,7 +1129,7 @@ body.merci-client-verrouillee .btn-options{
 }
 .btn-pause:hover{ opacity:.92; }
 .btn-reprendre{
-  background:#c2410c;
+  background:#ea580c;
   color:var(--blanc);
   border:none;
   padding:13px 16px;
@@ -1137,7 +1137,7 @@ body.merci-client-verrouillee .btn-options{
   cursor:pointer;
   font-weight:700;
   width:100%;
-  box-shadow:0 6px 16px rgba(194,65,12,.25);
+  box-shadow:0 6px 16px rgba(234,88,12,.25);
 }
 .btn-reprendre:hover{ opacity:.92; }
 /* ===================== ESPACE VENDEUR : EN-TETE ===================== */
@@ -1157,7 +1157,7 @@ body.merci-client-verrouillee .btn-options{
   display:inline-block;
   font-size:12.5px;
   font-weight:700;
-  color:#c2410c;
+  color:#ea580c;
   background:#fff7ed;
   border:1px solid #fed7aa;
   border-radius:999px;
@@ -1524,10 +1524,10 @@ window.addEventListener('orientationchange', function() {
 <!-- ===================== BANDEAU « MODE BOUTIQUIER » ===================== -->
 <!-- Visible UNIQUEMENT sur l'appareil de publication d'une boutique qui a
   La session reste sur l'appareil — impossible à partager. -->
-<div id="bandeauModeBoutiquier" style="display:none;position:sticky;top:0;z-index:57;background:#7c2d12;color:#ffffff;padding:8px 14px;box-shadow:0 2px 10px rgba(15,23,42,0.25);">
+<div id="bandeauModeBoutiquier" style="display:none;position:sticky;top:0;z-index:57;background:#c2410c;color:#ffffff;padding:8px 14px;box-shadow:0 2px 10px rgba(15,23,42,0.25);">
   <div style="max-width:1000px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px;">
     <span style="font-weight:700;">🛍️ Mode boutiquier — <span id="bandeauBoutiquierNom"></span></span>
-    <button type="button" onclick="window.location.href='mes-articles.html'" style="background:#c2410c;color:#ffffff;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:12px;cursor:pointer;">🛍️ Gérer mes articles</button>
+    <button type="button" onclick="window.location.href='mes-articles.html'" style="background:#ea580c;color:#ffffff;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:12px;cursor:pointer;">🛍️ Gérer mes articles</button>
   </div>
 </div>
 
@@ -1638,7 +1638,7 @@ window.addEventListener('orientationchange', function() {
         </div>
         <div id="rangeeBoutonsPartageBoutiquier" style="display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;">
           <!-- Bouton 1 : Partager WhatsApp -->
-          <button type="button" onclick="partagerLienClientDepuisAccueil()" style="background:#c2410c;color:#ffffff;border:1px solid rgba(255,255,255,0.2);padding:12px 20px;border-radius:14px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(194,65,12,0.35);">
+          <button type="button" onclick="partagerLienClientDepuisAccueil()" style="background:#ea580c;color:#ffffff;border:1px solid rgba(255,255,255,0.2);padding:12px 20px;border-radius:14px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(234,88,12,0.35);">
             <span style="font-size:18px;">📲</span>
             <span>Partager le lien à vos clients</span>
           </button>
@@ -2195,7 +2195,7 @@ async function testerWebhookEtAfficher(){
     const ok = await testerWebhookDiscord();
 
     if(ok){
-      statut.style.color = "#c2410c";
+      statut.style.color = "#ea580c";
       statut.style.background = "#fff7ed";
       statut.textContent = "✅ Connexion Discord OK ! Les commandes arriveront bien.";
     } else {
@@ -2598,7 +2598,7 @@ function copierLienClientDepuisAccueil(){
   const lien = "https://roimtrmt-stack.github.io/prime-service/?boutique=" + encodeURIComponent(nom.trim());
   const fb = document.getElementById("feedbackAccueilPartage");
   navigator.clipboard.writeText(lien).then(() => {
-    if(fb){ fb.style.color = "#c2410c"; fb.textContent = "✅ Lien copié ! Vous pouvez l'envoyer directement."; }
+    if(fb){ fb.style.color = "#ea580c"; fb.textContent = "✅ Lien copié ! Vous pouvez l'envoyer directement."; }
   const btnTxt = document.getElementById("texteBtnCopier");
   if(btnTxt){
     btnTxt.textContent = "Copié !";
@@ -3175,7 +3175,7 @@ function afficherBoutiques(idCategorie, idSousCategorie, pousserHistorique = tru
     const cleJs = echapperPourOnclick(boutique.cle);
     return `<div class="carte-boutique" role="button" tabindex="0" onclick="afficherProduits('${idCategorie}','${idSousCategorie}',true,true,${cleJs})" onkeydown="if(event.key==='Enter'||event.key===' ') afficherProduits('${idCategorie}','${idSousCategorie}',true,true,${cleJs})">
       ${boutique.imageUrl ? `<img class="avatar-boutique" src="${echapperHtml(boutique.imageUrl)}" alt="Photo de profil de ${echapperHtml(boutique.nom)}" loading="lazy" decoding="async">` : `<span class="avatar-boutique avatar-boutique-defaut">👤</span>`}
-      <h3>${echapperHtml(boutique.nom)}</h3>${boutique.nomBoutiquier ? `<p class="nom-boutiquier">Boutiquier : ${echapperHtml(boutique.nomBoutiquier)}</p>` : ""}<p>${boutique.nombre} article${boutique.nombre > 1 ? "s" : ""} dans ${echapperHtml(sousCategorie.nom)}</p><p style="margin-top:9px;color:#c2410c;font-weight:800;">Voir les articles →</p>
+      <h3>${echapperHtml(boutique.nom)}</h3>${boutique.nomBoutiquier ? `<p class="nom-boutiquier">Boutiquier : ${echapperHtml(boutique.nomBoutiquier)}</p>` : ""}<p>${boutique.nombre} article${boutique.nombre > 1 ? "s" : ""} dans ${echapperHtml(sousCategorie.nom)}</p><p style="margin-top:9px;color:#ea580c;font-weight:800;">Voir les articles →</p>
       <button type="button" class="btn-favori-boutique ${estBoutiquePreferee(boutique.cle) ? "est-favori" : ""}" data-boutique-favorite="${echapperHtml(boutique.cle)}" aria-pressed="${estBoutiquePreferee(boutique.cle) ? "true" : "false"}" onclick="basculerBoutiquePreferee(${cleJs}, event)">${estBoutiquePreferee(boutique.cle) ? "★ Suivie" : "☆ Suivre"}</button>
     </div>`;
   }).join("") : `<p style="grid-column:1/-1;text-align:center;color:#666;padding:30px 0;">Aucune boutique ne propose encore d’article dans cette sous-catégorie.</p>`;
@@ -3452,7 +3452,7 @@ function recupererPosition(){
       document.getElementById("latClient").value = position.coords.latitude;
       document.getElementById("lngClient").value = position.coords.longitude;
       statut.textContent = "✅ Position récupérée avec succès.";
-      statut.style.color = "#c2410c";
+      statut.style.color = "#ea580c";
     },
     () => {
       statut.textContent = "❌ Impossible de récupérer votre position. Activez votre GPS et réessayez.";
@@ -4105,7 +4105,7 @@ function afficherPageMerci(paiement, montant, envoyeeHorsLigne = false, latClien
   if(!compteurElement){
     compteurElement = document.createElement("p");
     compteurElement.id = "compteurPageMerci";
-    compteurElement.style.cssText = "font-weight:600;color:#c2410c;font-size:14px;margin:10px 0;";
+    compteurElement.style.cssText = "font-weight:600;color:#ea580c;font-size:14px;margin:10px 0;";
     document.querySelector(".bloc-paiement").after(compteurElement);
   }
   compteurElement.textContent = "✅ Commande enregistrée.";
@@ -4336,12 +4336,12 @@ function ouvrirFormulaireArticle(articleAModifier){
     document.getElementById("adresseBoutiqueAdmin").value = articleAModifier.adresse || "";
 if(articleAModifier.lat && articleAModifier.lng){
   document.getElementById("statutPositionAdmin").textContent = "✅ Position déjà enregistrée";
-  document.getElementById("statutPositionAdmin").style.color = "#c2410c";
+  document.getElementById("statutPositionAdmin").style.color = "#ea580c";
 }
     document.getElementById("latBoutiqueAdmin").value = articleAModifier.lat || "";
 if(articleAModifier.lat && articleAModifier.lng){
   document.getElementById("statutPositionAdmin").textContent = "✅ Position déjà enregistrée";
-  document.getElementById("statutPositionAdmin").style.color = "#c2410c";
+  document.getElementById("statutPositionAdmin").style.color = "#ea580c";
 }
     document.getElementById("lngBoutiqueAdmin").value = articleAModifier.lng || "";
 
@@ -4467,7 +4467,7 @@ function enregistrerPositionBoutique(){
   const lngChamp = document.getElementById("lngBoutiqueAdmin");
   if(positionGPSValide(latChamp?.value, lngChamp?.value)){
     statut.textContent = "✅ Position de la boutique déjà enregistrée.";
-    statut.style.color = "#c2410c";
+    statut.style.color = "#ea580c";
     return;
   }
   if(!navigator.geolocation){
@@ -4484,7 +4484,7 @@ function enregistrerPositionBoutique(){
       document.getElementById("adresseBoutiqueAdmin").value =
         `Position GPS : ${position.coords.latitude.toFixed(5)}, ${position.coords.longitude.toFixed(5)}`;
       statut.textContent = "✅ Position de la boutique enregistrée.";
-      statut.style.color = "#c2410c";
+      statut.style.color = "#ea580c";
     },
     (erreur) => {
       const bloque = erreur && erreur.code === 1;
@@ -4615,7 +4615,7 @@ async function publierArticle(event){
 
       if(erreurMaj) throw erreurMaj;
 
-      statutPublication.style.color = "#c2410c";
+      statutPublication.style.color = "#ea580c";
       statutPublication.textContent = "✅ Article modifié ! La photo sera compressée fidèlement en arrière-plan.";
       declencherOptimisationPhotosEnArrierePlan();
 
@@ -4629,7 +4629,7 @@ async function publierArticle(event){
       const { error: erreurInsertion } = await supabaseClient.from("produits").insert(lignesAInserer);
       if(erreurInsertion) throw erreurInsertion;
 
-      statutPublication.style.color = "#c2410c";
+      statutPublication.style.color = "#ea580c";
       statutPublication.textContent = "✅ Article publié ! La photo sera compressée fidèlement en arrière-plan.";
       declencherOptimisationPhotosEnArrierePlan();
     }
@@ -4652,7 +4652,7 @@ async function publierArticle(event){
         document.getElementById("signePlus").style.display = "block";
         document.getElementById("statutPositionAdmin").textContent = "Position boutique non enregistrée";
         document.getElementById("statutPublication").textContent = "";
-        document.getElementById("statutPublication").style.color = "#c2410c";
+        document.getElementById("statutPublication").style.color = "#ea580c";
         document.getElementById("statutPublication").textContent = "✅ Article publié ! Vous pouvez en ajouter un autre.";
         fichierPhotoSelectionne = null;
         articleEnEdition = null;
@@ -4814,7 +4814,7 @@ async function bloquerBoutiquier(cle, affiche, telephone){
       if(erreurMasque) throw erreurMasque;
     }
     await rafraichirCacheBoutiquesBloquees();
-    if(statut){ statut.style.color = "#c2410c"; statut.textContent = `✅ Boutique « ${affiche} » bloquée : articles retirés du site.`; }
+    if(statut){ statut.style.color = "#ea580c"; statut.textContent = `✅ Boutique « ${affiche} » bloquée : articles retirés du site.`; }
     await chargerProduits();
     await dessinerGestionBlocages();
   } catch(e){
@@ -4836,7 +4836,7 @@ async function debloquerBoutiquier(cle){
       if(erreurMasque) throw erreurMasque;
     }
     await rafraichirCacheBoutiquesBloquees();
-    if(statut){ statut.style.color = "#c2410c"; statut.textContent = "✅ Boutique réautorisée."; }
+    if(statut){ statut.style.color = "#ea580c"; statut.textContent = "✅ Boutique réautorisée."; }
     await chargerProduits();
     await dessinerGestionBlocages();
   } catch(e){
@@ -4999,7 +4999,7 @@ function dessinerGestionArticles(){
           <select id="selectRayonBoutique_${echapperAttribut(nomB.replace(/[^a-zA-Z0-9]/g, '_'))}" style="padding:6px 10px; border-radius:6px; border:1px solid var(--gris-bordure); font-size:12px; background:#fff; max-width:260px;">
             ${optionsTousRayonsHTML(catActuelle, sousCatActuelle)}
           </select>
-          <button type="button" onclick="deplacerTouteLaBoutique(${echapperPourOnclick(nomB)})" style="padding:6px 12px; background:#c2410c; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
+          <button type="button" onclick="deplacerTouteLaBoutique(${echapperPourOnclick(nomB)})" style="padding:6px 12px; background:#ea580c; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
             🚚 Déplacer la boutique
           </button>
         </div>
@@ -5058,7 +5058,7 @@ function dessinerArticlesBoutique(nomB){
         <select id="selectRayonTous_${echapperAttribut(nomB.replace(/[^a-zA-Z0-9]/g, '_'))}" style="padding:6px 10px; border-radius:6px; border:1px solid #94a3b8; font-size:12px; background:#fff;">
           ${optionsTousRayonsHTML(catActuelle, sousCatActuelle)}
         </select>
-        <button type="button" onclick="deplacerTouteLaBoutique(${echapperPourOnclick(nomB)})" style="padding:6px 12px; background:#c2410c; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
+        <button type="button" onclick="deplacerTouteLaBoutique(${echapperPourOnclick(nomB)})" style="padding:6px 12px; background:#ea580c; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
           Appliquer à toute la boutique
         </button>
       </div>
@@ -5729,7 +5729,7 @@ async function envoyerRappelCommissionBoutiquier(cle, affiche, montantDue, telep
     const resultat = await reponse.json().catch(() => ({}));
     if(!reponse.ok) throw new Error(resultat.error || `Échec de l'envoi (HTTP ${reponse.status})`);
     const envoyes = typeof resultat.envoyes === "number" ? resultat.envoyes : 0;
-    if(statut){ statut.style.color = "#c2410c"; statut.textContent = envoyes > 0
+    if(statut){ statut.style.color = "#ea580c"; statut.textContent = envoyes > 0
       ? `✅ Rappel envoyé à ${affiche} (notification reçue par son navigateur).`
       : `⚠️ Notification NON délivrée à ${affiche}${resultat.echecs_detail && resultat.echecs_detail.length ? ` — ${resultat.echecs_detail.map(d => d.raison ? echapperHtml(String(d.raison)).slice(0, 120) : (d.statut ? "HTTP " + d.statut : "erreur inconnue")).join(" / ")}` : " — aucun navigateur connecté au numéro en base. Le boutiquier doit ouvrir le SMS lié à une commande et cliquer « Activer les relances du site »."}`; }
   } catch(e){
@@ -5757,7 +5757,7 @@ async function marquerCommissionReclamee(cle, affiche, montantReclame){
       }, { onConflict: "nom_boutique" });
     if(error) throw error;
     const statut = document.getElementById("statutRappelCommission");
-    if(statut){ statut.style.color = "#c2410c"; statut.textContent = `✅ Commission de ${affiche} marquée comme réclamée (${Number(montantReclame).toLocaleString("fr-FR")} FCFA).`; }
+    if(statut){ statut.style.color = "#ea580c"; statut.textContent = `✅ Commission de ${affiche} marquée comme réclamée (${Number(montantReclame).toLocaleString("fr-FR")} FCFA).`; }
     await dessinerCommissionsBoutiquiers();
   } catch(e){
     console.error("Marquage commission impossible ", e);
@@ -5779,7 +5779,7 @@ async function envoyerTousLesRappelsCommission(){
       bouton.click();
       await new Promise((resoudre) => setTimeout(resoudre, 250));
     }
-    if(statut){ statut.style.color = "#c2410c"; statut.textContent = `✅ ${cibles.length} rappel(s) envoyé(s).`; }
+    if(statut){ statut.style.color = "#ea580c"; statut.textContent = `✅ ${cibles.length} rappel(s) envoyé(s).`; }
   } catch(e){
     console.error("Envoi groupé impossible ", e);
     if(statut){ statut.style.color = "#dc2626"; statut.textContent = "❌ Envoi groupé impossible. Réessayez."; }
@@ -5941,7 +5941,7 @@ async function envoyerNotification(){
       texteSms = "SMS Orange non envoyé";
     }
 
-    statut.style.color = "#c2410c";
+    statut.style.color = "#ea580c";
     statut.textContent = `✅ Push : ${textePush}. ${texteSms}.`;
     articlesSelectionnesNotif = [];
     validerChoixArticlesNotif();
@@ -5997,7 +5997,7 @@ async function sauvegarderCategoriesMasquees(){
     if(error) throw error;
     categoriesMasquees = nouvelleListe;
     construireCategories();
-    statut.style.color = "#c2410c";
+    statut.style.color = "#ea580c";
     statut.textContent = "✅ Enregistré.";
   } catch(erreur){
     console.error(erreur);
@@ -6445,7 +6445,7 @@ async function chargerHistoriqueAchats(){
       const dejaValeurAcceptee = String(statutsParCommande[cmd.id] || "") === "accusee";
       const boutonRenvoi = (!dejaValeurAcceptee && ageCmd < 5 * 60 * 60 * 1000)
         ? `<button type="button" class="btn-relance-cmd" onclick="renvoyerNotificationCommande(${idJs})" title="Renvoyer la notification de commande au boutiquier" style="background:#2563eb;color:#ffffff;border:none;border-radius:10px;padding:8px 14px;font-weight:600;font-size:12px;cursor:pointer;">♻️ Renvoyer la notif</button>`
-        : (!dejaValeurAcceptee ? `<span style="font-size:11px;color:#94a3b8;">⏰ Fenêtre de 5h dépassée</span>` : `<span style="font-size:11px;color:#c2410c;">✅ Vu par la boutique</span>`);
+        : (!dejaValeurAcceptee ? `<span style="font-size:11px;color:#94a3b8;">⏰ Fenêtre de 5h dépassée</span>` : `<span style="font-size:11px;color:#ea580c;">✅ Vu par la boutique</span>`);
       return `
         <div class="cmd-carte">
           <div class="cmd-entete">
@@ -6805,7 +6805,7 @@ async function ouvrirPanneauBoutiquier(){
   try{
     const resultat = await appelAccesBoutiquier({ action: "mes-produits", nom_boutique: session.nom_affiche, telephone: session.telephone });
     dessinerArticlesBoutiquier(resultat.produits);
-    statutBoutiquier(`${Array.isArray(resultat.produits) ? resultat.produits.length : 0} article(s) dans votre boutique.`, "#c2410c");
+    statutBoutiquier(`${Array.isArray(resultat.produits) ? resultat.produits.length : 0} article(s) dans votre boutique.`, "#ea580c");
   }catch(e){
     statutBoutiquier("❌ " + (e?.message || "Chargement impossible."), "#dc2626");
     const message = String(e?.message || "").toLowerCase();
@@ -6840,7 +6840,7 @@ function dessinerArticlesBoutiquier(liste){
           <input type="number" min="1000" step="1" class="champ champPrixArticleBoutiquier" value="${Number(p.prix) || ""}" style="width:130px;" placeholder="Prix">
           <span style="font-size:12px;color:#64748b;">FCFA</span>
           ${p.masque ? `<span style="font-size:11px;color:#b45309;">⏸️ En attente de validation (non visible au public)</span>` : ""}
-          <button type="button" onclick="enregistrerArticleBoutiquier(${Number(p.id)})" style="background:#c2410c;color:#ffffff;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:12px;cursor:pointer;">💾 Enregistrer</button>
+          <button type="button" onclick="enregistrerArticleBoutiquier(${Number(p.id)})" style="background:#ea580c;color:#ffffff;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:12px;cursor:pointer;">💾 Enregistrer</button>
         </div>
         <p id="statutArticleBoutiquier_${Number(p.id)}" style="font-size:11px;margin:6px 0 0;"></p>
       </div>
@@ -6863,7 +6863,7 @@ async function enregistrerArticleBoutiquier(id){
     if(nom) corps.nom = nom;
     if(prixBrut !== "") corps.prix = Number(prixBrut);
     const resultat = await appelAccesBoutiquier(corps);
-    afficher(`✅ Enregistré${resultat.produit?.nom ? ` — « ${resultat.produit.nom} »` : ""} visible par les clients.`, "#c2410c");
+    afficher(`✅ Enregistré${resultat.produit?.nom ? ` — « ${resultat.produit.nom} »` : ""} visible par les clients.`, "#ea580c");
     // Le catalogue local (menu client) est rafraichi en arrière-plan.
     try{ chargerProduits(); }catch(e){}
   }catch(e){

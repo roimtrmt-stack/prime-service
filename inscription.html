@@ -409,7 +409,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   100% { transform: scale(1); }
 }
 .btn-ajouter.confirme{
-  background:#c2410c !important;
+  background:#ea580c !important;
   animation: confirmationAjout .3s ease;
 }
 
@@ -430,7 +430,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
 }
 .modale-boutons{ display:flex; gap:10px; margin-top:18px; }
 .btn-vert{
-  flex:1; background:#c2410c; color:var(--blanc); border:none;
+  flex:1; background:#ea580c; color:var(--blanc); border:none;
   padding:12px; border-radius:var(--rayon); cursor:pointer; font-weight:600;
 }
 .btn-rouge{
@@ -623,7 +623,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   width:100%;
 }
 .btn-reprendre{
-  background:#c2410c;
+  background:#ea580c;
   color:var(--blanc);
   border:none;
   padding:11px 16px;
@@ -635,7 +635,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
 /* ===================== MUR "RESERVE AUX ADMINISTRATEURS" ===================== */
 .connecte-en-tant-que{
   font-size:12.5px;
-  color:#c2410c;
+  color:#ea580c;
   background:#fff7ed;
   border:1px solid #fed7aa;
   border-radius:8px;
@@ -910,7 +910,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
 }
 .btn-modifier-infos-boutique {
   background: #ffffff;
-  border: 1px solid #c2410c;
+  border: 1px solid #ea580c;
   color: #9a3412;
   border-radius: 8px;
   padding: 5px 12px;
@@ -1087,10 +1087,10 @@ button, a, input, select, textarea, .carte-produit, .btn-ajouter, .btn-action, .
       <h2>Demande envoyée !</h2>
       <p>Merci ! Prime Service va examiner vos articles et vous contactera si vos articles sont publiés sur le site.</p>
     </div>
-    <div id="bandeauModeBoutiquier" style="display:none;margin:16px auto 0;max-width:520px;background:#7c2d12;color:#ffffff;border-radius:14px;padding:16px;box-shadow:0 4px 16px rgba(15,23,42,0.18);text-align:left;">
+    <div id="bandeauModeBoutiquier" style="display:none;margin:16px auto 0;max-width:520px;background:#c2410c;color:#ffffff;border-radius:14px;padding:16px;box-shadow:0 4px 16px rgba(15,23,42,0.18);text-align:left;">
       <div style="font-weight:800;font-size:15px;margin-bottom:6px;">🛍️ Mode boutiquier activé</div>
       <p style="margin:0 0 12px;font-size:13px;line-height:1.5;opacity:0.9;">Votre boutique a publié <strong>plus de 5 articles</strong>. Vous pouvez maintenant changer vos prix ou supprimer vos articles depuis une page dédiée.</p>
-      <a href="mes-articles.html" style="display:block;text-align:center;background:#c2410c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px;border-radius:10px;">🛍️ Gérer mes articles</a>
+      <a href="mes-articles.html" style="display:block;text-align:center;background:#ea580c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px;border-radius:10px;">🛍️ Gérer mes articles</a>
     </div>
   </section>
 
@@ -1344,7 +1344,7 @@ async function ajouterPhoto(event){
 
   redessinerPhotos();
   if(statut){
-    statut.style.color = "#c2410c";
+    statut.style.color = "#ea580c";
     statut.textContent = `${photosAjoutees.length} article(s) prêt(s) à être envoyé(s).`;
   }
 }
@@ -1498,7 +1498,7 @@ function recupererPositionInscription(){
   const lngChamp = document.getElementById("lngInscription");
   if(positionGPSValide(latChamp?.value, lngChamp?.value)){
     statut.textContent = "✅ Position déjà récupérée.";
-    statut.style.color = "#c2410c";
+    statut.style.color = "#ea580c";
     return;
   }
   if(!navigator.geolocation) {
@@ -1513,7 +1513,7 @@ function recupererPositionInscription(){
       latChamp.value = position.coords.latitude;
       lngChamp.value = position.coords.longitude;
       statut.textContent = "✅ Position récupérée.";
-      statut.style.color = "#c2410c";
+      statut.style.color = "#ea580c";
     },
     (erreur) => {
       const bloque = erreur && erreur.code === 1;
@@ -2171,7 +2171,7 @@ function afficherSecoursEmailInscription(){
         <input id="champEmailInscription" type="email" inputmode="email" autocomplete="email" placeholder="exemple@gmail.com"
           style="width:100%;box-sizing:border-box;margin-top:6px;padding:11px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:14px;">
         <button type="button" onclick="enregistrerEmailInscription()"
-          style="display:block;width:100%;margin-top:9px;background:#c2410c;color:#fff;font-weight:700;padding:11px;border-radius:10px;font-size:14px;cursor:pointer;">
+          style="display:block;width:100%;margin-top:9px;background:#ea580c;color:#fff;font-weight:700;padding:11px;border-radius:10px;font-size:14px;cursor:pointer;">
           ✅ Confirmer que je veux mes alertes par e-mail
         </button>
         <p id="statutEmailInscription" style="font-size:12.5px;color:#4b5563;margin:8px 0 0;"></p>
@@ -2429,7 +2429,7 @@ async function connecterBoutiqueExistante(){
       telephone_masque: resultat.telephone_masque,
       code: code,
     }));
-    dire("✅ Connexion réussie — ouverture de vos articles…", "#c2410c");
+    dire("✅ Connexion réussie — ouverture de vos articles…", "#ea580c");
     window.location.href = "mes-articles.html";
   }catch(erreur){
     dire("❌ " + (erreur?.message || "Connexion impossible."), "#dc2626");

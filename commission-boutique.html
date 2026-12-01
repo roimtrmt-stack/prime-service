@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#7c2d12">
+<meta name="theme-color" content="#c2410c">
 <title>Prime Service — Mes ventes de la semaine</title>
 <style>
   :root{
-    --vert:#c2410c; --vert-fonce:#7c2d12; --orange:#f97316; --bleu:#2563eb;
+    --vert:#ea580c; --vert-fonce:#c2410c; --orange:#f97316; --bleu:#2563eb;
     --texte:#0f172a; --gris:#475569; --bord:#e2e8f0; --fond:#f6f8fb;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -21,12 +21,12 @@
   header .periode{font-size:13px;opacity:.9}
   main{max-width:560px;margin:0 auto;padding:16px}
   .carte{background:#fff;border:1px solid var(--bord);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(15,23,42,.04);}
-  .du{background:linear-gradient(135deg,#7c2d12,#9a3412);color:#fff;border:0;box-shadow:0 8px 24px rgba(124,45,18,.25);}
+  .du{background:linear-gradient(135deg,#c2410c,#9a3412);color:#fff;border:0;box-shadow:0 8px 24px rgba(194,65,12,.25);}
   .du .libelle{font-size:13px;opacity:.9;letter-spacing:.3px}
   .du .montant{font-size:36px;font-weight:900;margin:6px 0 2px;letter-spacing:-.5px}
   .du .sous{font-size:13px;opacity:.9}
   .du .benef{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;}
-  .pastille{width:34px;height:34px;border-radius:10px;background:#fff;color:#c2410c;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;}
+  .pastille{width:34px;height:34px;border-radius:10px;background:#fff;color:#ea580c;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;}
   .numero{font-weight:800;letter-spacing:.6px;font-size:15px}
   h2{font-size:15px;margin:0 0 10px}
   table{width:100%;border-collapse:collapse;font-size:14px}
@@ -193,7 +193,7 @@
       ligne.className = "jour" + (jour.aujourdhui ? " aujourdhui" : "");
       ligne.innerHTML =
         "<td>" + jour.libelle + " " + jour.date +
-          (jour.aujourdhui ? ' <small style="color:#c2410c;font-weight:800;">· aujourd\'hui</small>' : "") + "</td>" +
+          (jour.aujourdhui ? ' <small style="color:#ea580c;font-weight:800;">· aujourd\'hui</small>' : "") + "</td>" +
         '<td class="droite"><span class="nb">' + (jour.quantite || 0) + "</span></td>" +
         '<td class="droite valeur">' + fcfa(jour.commission) + "</td>";
       lignes.appendChild(ligne);
@@ -244,13 +244,13 @@
   })
     .then(function(reponse){
       return reponse.json().catch(function(){ return {}; }).then(function(donnees){
-        if(!reponse.ok || !donnees.success) throw new Error(donnees.error || "Page indisponible");
+        if(!reponse.ok || !donnees.success) throw new Error(donnees.error || "Page indisponible.");
         return donnees;
       });
     })
     .then(dessiner)
     .catch(function(erreur){
-      afficherErreur(erreur.message + ". Ouvrez la notification la plus récente.");
+      afficherErreur(erreur.message);
     });
 })();
 </script>

@@ -147,7 +147,18 @@ Deno.serve(async (req: Request) => {
     if (!jeton) return jsonResponse(req, { error: "Lien incomplet" }, 400);
 
     const charge = await verifierJeton(jeton);
-    if (!charge) return jsonResponse(req, { error: "Lien invalide ou expiré" }, 403);
+    if (!charge) return jsonResponse(req, { error: "Lien invalide" }, 403);
+
+    // Le lien porte une date d'expiration (7 jours après l'envoi de la
+    // notification). Elle est vérifiée ici : un ancien lien ne montre plus
+    // de montants périmés.
+    const expiration = Number(charge.e);
+    if (Number.isFinite(expiration) && expiration > 0 && Date.now() / 1000 > expiration) {
+      return jsonResponse(req, {
+        error: "Ce lien a expiré — ouvrez la notification la plus récente.",
+        expire: true,
+      }, 410);
+    }
 
     const nomCle = canonBoutique(charge.n);
     const telephone = normaliserTelephone(charge.p);

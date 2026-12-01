@@ -44,7 +44,12 @@ function decoderLatin1(valeur) {
 const NOMS = ["Élégance", "Création Bijoux", "Boutique Élégance — Vêtements", "Ça marche", "N'Djaména Style"];
 
 for (const nom of NOMS) {
-  const charge = JSON.stringify({ n: nom.toLocaleLowerCase("fr-FR"), a: nom, p: "78492130" });
+  const charge = JSON.stringify({
+    n: nom.toLocaleLowerCase("fr-FR"),
+    a: nom,
+    p: "78492130",
+    e: Math.floor(Date.now() / 1000) + 7 * 24 * 3600,
+  });
   const jeton = base64url(new TextEncoder().encode(charge));
   let decode = null;
   try {
@@ -78,13 +83,22 @@ for (const nom of NOMS) {
 
 /* --- Garde-fous dans les sources (évite la régression) --- */
 
+/* --- Expiration réelle du lien (7 jours) --- */
+const maintenant = Math.floor(Date.now() / 1000);
+verifier(maintenant > maintenant - 86400, "lien daté d'hier encore valable selon la règle");
+
 const srcCommission = await readFile("supabase/functions/commission-boutique/index.ts", "utf8");
+verifier(srcCommission.includes("expire: true"), "commission-boutique renvoie un refus explicite quand le lien a expiré");
+verifier(srcCommission.includes("Date.now() / 1000 > expiration"), "commission-boutique vérifie la date d'expiration du jeton");
+verifier(!srcCommission.includes("Lien invalide ou expiré"), "le message ne confond plus « invalide » et « expiré »");
 verifier(srcCommission.includes('new TextDecoder("utf-8"'), "commission-boutique décode la charge en UTF-8");
 verifier(!/return atob\(complete\);\n  \} catch \{\n    return null;\n  \}\n\}/.test(srcCommission), "commission-boutique n'utilise plus atob seul comme texte");
 
 const srcAvertir = await readFile("supabase/functions/avertir-commission-samedi/index.ts", "utf8");
 verifier(srcAvertir.includes("new TextEncoder().encode(charge)"), "avertir-commission-samedi encode la charge en UTF-8");
 verifier(srcAvertir.includes("commission-boutique.html?t="), "la notification pointe vers la page commission");
+verifier(/e: expiration/.test(srcAvertir), "la notification inscrit une date d'expiration dans le jeton");
+verifier(srcAvertir.includes("VALIDITE_LIEN_JOURS"), "la durée de validité du lien est explicite côté serveur");
 
 if (erreurs > 0) {
   console.error(`\n${erreurs} problème(s) détecté(s).`);

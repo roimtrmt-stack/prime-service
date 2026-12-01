@@ -46,8 +46,18 @@ function base64url(octets: Uint8Array): string {
   return btoa(binaire).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+const VALIDITE_LIEN_JOURS = 7;
+
 async function lienCommission(nomCle: string, nomAffiche: string, telephone: string): Promise<string> {
-  const charge = JSON.stringify({ n: nomCle, a: nomAffiche, p: normaliserTelephone(telephone) });
+  // Le lien porte une vraie date d'expiration : 7 jours après l'envoi, soit
+  // largement le temps de payer, mais pas éternellement.
+  const expiration = Math.floor(Date.now() / 1000) + VALIDITE_LIEN_JOURS * 24 * 60 * 60;
+  const charge = JSON.stringify({
+    n: nomCle,
+    a: nomAffiche,
+    p: normaliserTelephone(telephone),
+    e: expiration,
+  });
   const chargeB64 = base64url(new TextEncoder().encode(charge));
   const cle = await crypto.subtle.importKey(
     "raw",
