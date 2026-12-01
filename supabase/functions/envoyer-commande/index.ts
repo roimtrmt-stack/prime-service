@@ -1065,8 +1065,28 @@ Deno.serve(async (req: Request) => {
       commandId = String(command.id);
       createdAt = String(command.created_at || createdAt);
     } catch (error) {
-      console.error("Commande non enregistrée, stock restauré", error);
+      console.error("Commande non enregistrée", error);
       return jsonResponse(req, { error: "Commande impossible à enregistrer" }, 500);
+    }
+
+    /* Stock : chaque commande retire les quantités réellement vendues. Quand
+       un article tombe à zéro, il est masqué automatiquement : plus visible
+       chez les clients et refusé (409) à la commande suivante. Les articles
+       sans stock renseigné (null) restent gérés manuellement. */
+    for (const item of canonicalItems) {
+      const produit = productsById.get(item.id);
+      const stockActuel = numberOrNull(produit?.stock);
+      if (stockActuel === null || stockActuel <= 0) continue;
+      const stockRestant = Math.max(0, Math.round(stockActuel) - item.quantite);
+      const changements: Record<string, unknown> = { stock: stockRestant };
+      if (stockRestant === 0) changements.masque = true;
+      const { error: erreurStock } = await supabaseAdmin
+        .from("produits")
+        .update(changements)
+        .eq("id", item.id);
+      if (erreurStock) {
+        console.error("[stock] mise à jour impossible", item.id, erreurStock.message);
+      }
     }
 
     

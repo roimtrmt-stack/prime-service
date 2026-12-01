@@ -33,6 +33,8 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "
 const ADMIN_EMAIL = (Deno.env.get("ADMIN_EMAIL") || "roimtrmt@gmail.com").toLowerCase();
 
 const SEUIL_ARTICLES = 5;      // « plus de 5 articles » → 6 articles minimum
+const REVELATIONS_PAR_JOUR = 3;      // « Donne mon code » : 3 affichages par jour
+const DUREE_AFFICHAGE_CODE_MIN = 30; // le code affiché disparaît après 30 minutes
 const PRIX_MINIMUM = 1000;
 const SITE_ORIGIN = "https://roimtrmt-stack.github.io/prime-service";
 const ALLOWED_ORIGINS = new Set([
@@ -185,6 +187,35 @@ function numeroBoutiqueVerrouille(body: Record<string, unknown>): boolean {
   return body.telephone_boutique !== undefined;
 }
 
+/* Code de partage : 6 caractères, sans I/L/O/0/1 pour éviter les confusions
+   quand le titulaire le dicte à un autre gérant. */
+const ALPHABET_CODE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+function genererCodePartage(): string {
+  const octets = new Uint8Array(6);
+  crypto.getRandomValues(octets);
+  let code = "";
+  for (const octet of octets) code += ALPHABET_CODE[octet % ALPHABET_CODE.length];
+  return code;
+}
+
+function jourUtc(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/* Comparaison à temps constant : le code est le vrai secret d'écriture de la
+   boutique (le numéro, lui, est public dans le catalogue). */
+function codeFourniValide(ligne: Record<string, unknown>, code: unknown): boolean {
+  const attendu = text(ligne.code_partage, 12).toUpperCase();
+  const fourni = text(code, 12).toUpperCase();
+  if (!attendu || !fourni || attendu.length !== fourni.length) return false;
+  let difference = 0;
+  for (let index = 0; index < attendu.length; index++) {
+    difference |= attendu.charCodeAt(index) ^ fourni.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
   if (req.method !== "POST") return jsonResponse(req, { error: "Méthode non autorisée" }, 405);
@@ -239,13 +270,87 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    /* -------------------- 1ter. « DONNE MON CODE » (appareil enregistré) -------------------- */
+    // Le titulaire seul (nom + numéro de l'appareil de publication) peut
+    // révéler le code : 3 fois par jour, affichage limité à 30 minutes.
+    if (action === "code-boutique") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      const ligne = auth.ligne as Record<string, unknown>;
+      const jour = jourUtc();
+      const dejaAujourdhui = text(ligne.code_revele_jour, 12) === jour;
+      const revelations = dejaAujourdhui ? Number(ligne.code_revele_fois) || 0 : 0;
+      if (revelations >= REVELATIONS_PAR_JOUR) {
+        return jsonResponse(req, {
+          error: `Code déjà affiché ${REVELATIONS_PAR_JOUR} fois aujourd'hui — réessayez demain.`,
+          limite_atteinte: true,
+        }, 429);
+      }
+      const code = text(ligne.code_partage, 12).toUpperCase() || genererCodePartage();
+      const maintenant = new Date();
+      const visibleJusqua = new Date(maintenant.getTime() + DUREE_AFFICHAGE_CODE_MIN * 60 * 1000).toISOString();
+      const { error: erreurMaj } = await supabaseAdmin
+        .from("acces_boutiquiers")
+        .update({
+          code_partage: code,
+          code_revele_le: maintenant.toISOString(),
+          code_visible_jusqua: visibleJusqua,
+          code_revele_jour: jour,
+          code_revele_fois: revelations + 1,
+          maj_le: maintenant.toISOString(),
+        })
+        .eq("nom_cle", auth.nomCle);
+      if (erreurMaj) {
+        console.error("[code] enregistrement impossible", erreurMaj.message);
+        return jsonResponse(req, { error: "Code indisponible pour le moment" }, 500);
+      }
+      return jsonResponse(req, {
+        success: true,
+        code,
+        visible_jusqua: visibleJusqua,
+        reste_aujourdhui: REVELATIONS_PAR_JOUR - (revelations + 1),
+        nom_affiche: auth.etat.nomAffiche,
+        telephone_masque: masquerTelephone(auth.etat.telephone),
+      });
+    }
+
+    /* -------------------- 1quater. CONNEXION D'UN GÉRANT (nom + numéro + code) -------------------- */
+    if (action === "connexion-boutique") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
+        const essais = (Number((auth.ligne as Record<string, unknown>).code_tentatives) || 0) + 1;
+        await supabaseAdmin
+          .from("acces_boutiquiers")
+          .update({ code_tentatives: essais })
+          .eq("nom_cle", auth.nomCle);
+        return jsonResponse(req, {
+          error: essais >= 5
+            ? "Trop d'essais incorrects — demandez un nouveau code au titulaire."
+            : "Code de la boutique incorrect.",
+        }, 403);
+      }
+      await supabaseAdmin
+        .from("acces_boutiquiers")
+        .update({ code_tentatives: 0 })
+        .eq("nom_cle", auth.nomCle);
+      return jsonResponse(req, {
+        success: true,
+        nom_affiche: auth.etat.nomAffiche,
+        telephone_masque: masquerTelephone(auth.etat.telephone),
+      });
+    }
+
     /* -------------------- 2. MES ARTICLES -------------------- */
     if (action === "mes-produits") {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
+        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
+      }
       const { data, error } = await supabaseAdmin
         .from("produits")
-        .select("id, nom, prix, image_url, categorie_id, sous_categorie_id, masque, telephone_boutique, nom_boutique")
+        .select("id, nom, prix, stock, image_url, categorie_id, sous_categorie_id, masque, telephone_boutique, nom_boutique")
         .order("created_at", { ascending: false })
         .limit(1_000);
       if (error) return jsonResponse(req, { error: "Catalogue indisponible" }, 500);
@@ -260,6 +365,7 @@ Deno.serve(async (req: Request) => {
           id: p.id,
           nom: p.nom,
           prix: p.prix,
+          stock: p.stock,
           image_url: p.image_url,
           categorie_id: p.categorie_id,
           sous_categorie_id: p.sous_categorie_id,
@@ -279,10 +385,13 @@ Deno.serve(async (req: Request) => {
       // authentifierBoutique (qui lit elle-même le catalogue).
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
+        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
+      }
 
       const { data: tous, error: erreurLecture } = await supabaseAdmin
         .from("produits")
-        .select("id, nom, prix, nom_boutique")
+        .select("id, nom, prix, stock, masque, nom_boutique")
         .order("created_at", { ascending: false })
         .limit(1_000);
       if (erreurLecture) return jsonResponse(req, { error: "Catalogue indisponible" }, 500);
@@ -304,6 +413,16 @@ Deno.serve(async (req: Request) => {
         }
         changements.prix = nouveauPrix;
       }
+      if (body.stock !== undefined && body.stock !== null && body.stock !== "") {
+        const nouveauStock = Math.round(Number(body.stock));
+        if (!Number.isFinite(nouveauStock) || nouveauStock < 0 || nouveauStock > 9_999) {
+          return jsonResponse(req, { error: "Stock invalide : indiquez un nombre entre 0 et 9 999" }, 400);
+        }
+        changements.stock = nouveauStock;
+        // Stock à zéro : article masqué (invisible, non commandable).
+        // Stock remis au-dessus de zéro : il redevient visible.
+        changements.masque = nouveauStock === 0;
+      }
       if (Object.keys(changements).length === 0) {
         return jsonResponse(req, { error: "Rien à enregistrer — saisissez un nouveau nom ou un nouveau prix" }, 400);
       }
@@ -311,7 +430,7 @@ Deno.serve(async (req: Request) => {
         .from("produits")
         .update(changements)
         .eq("id", Number(produit.id) as number)
-        .select("id, nom, prix")
+        .select("id, nom, prix, stock, masque")
         .single();
       if (erreurUpdate) return jsonResponse(req, { error: "Enregistrement impossible : " + erreurUpdate.message }, 500);
       return jsonResponse(req, { success: true, produit: misAJour });
@@ -325,6 +444,9 @@ Deno.serve(async (req: Request) => {
       if (!nomCle) return jsonResponse(req, { error: "Nom de boutique manquant" }, 400);
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
+        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
+      }
 
       const { data: tous, error: erreurLecture } = await supabaseAdmin
         .from("produits")
@@ -399,6 +521,7 @@ Deno.serve(async (req: Request) => {
           id: p.id,
           nom: p.nom,
           prix: p.prix,
+          stock: p.stock,
           image_url: p.image_url,
           categorie_id: p.categorie_id,
           sous_categorie_id: p.sous_categorie_id,
@@ -429,6 +552,16 @@ Deno.serve(async (req: Request) => {
         }
         changements.prix = nouveauPrix;
       }
+      if (body.stock !== undefined && body.stock !== null && body.stock !== "") {
+        const nouveauStock = Math.round(Number(body.stock));
+        if (!Number.isFinite(nouveauStock) || nouveauStock < 0 || nouveauStock > 9_999) {
+          return jsonResponse(req, { error: "Stock invalide : indiquez un nombre entre 0 et 9 999" }, 400);
+        }
+        changements.stock = nouveauStock;
+        // Stock à zéro : article masqué (invisible, non commandable).
+        // Stock remis au-dessus de zéro : il redevient visible.
+        changements.masque = nouveauStock === 0;
+      }
       if (Object.keys(changements).length === 0) {
         return jsonResponse(req, { error: "Rien à enregistrer — saisissez un nouveau nom ou un nouveau prix" }, 400);
       }
@@ -436,10 +569,87 @@ Deno.serve(async (req: Request) => {
         .from("produits")
         .update(changements)
         .eq("id", Number(id) as number)
-        .select("id, nom, prix")
+        .select("id, nom, prix, stock, masque")
         .single();
       if (erreurUpdate) return jsonResponse(req, { error: "Enregistrement impossible : " + erreurUpdate.message }, 500);
       return jsonResponse(req, { success: true, produit: misAJour });
+    }
+
+    /* -------------------- 6. ADMIN : SUPPRIMER UNE BOUTIQUE ET SES TRACES -------------------- */
+    // Suppression définitive demandée par l'exploitant : articles, abonnements
+    // push, préférences/emails, accès boutique, notifications en attente et
+    // blocages. L'historique de commandes et de commissions réclamées est
+    // conservé (comptabilité) : la boutique n'y apparaît plus comme active.
+    if (action === "admin-supprimer-boutique") {
+      const denied = await requireAdmin(req);
+      if (denied) return denied;
+      const nomCle = canonBoutique(body.nom_boutique);
+      if (!nomCle) return jsonResponse(req, { error: "Nom de boutique manquant" }, 400);
+
+      const { data: tous, error: erreurLecture } = await supabaseAdmin
+        .from("produits")
+        .select("id, nom_boutique, telephone_boutique, telephone")
+        .limit(5_000);
+      if (erreurLecture) return jsonResponse(req, { error: "Catalogue indisponible" }, 500);
+      const lignes = (tous || [])
+        .map((p) => p as unknown as Record<string, unknown>)
+        .filter((p) => canonBoutique(p.nom_boutique) === nomCle);
+      if (!lignes.length) return jsonResponse(req, { error: "Aucun article pour cette boutique" }, 404);
+
+      const idsArticles = lignes.map((p) => Number(p.id)).filter((id) => Number.isFinite(id));
+      const numeros = new Set<string>();
+      for (const ligne of lignes) {
+        const brut = text(ligne.telephone_boutique, 40) || text(ligne.telephone, 40);
+        if (brut) numeros.add(brut);
+        const normalise = normalizeMaliPhone(brut);
+        if (normalise) numeros.add(normalise);
+      }
+      const listeNumeros = [...numeros];
+      const effacements: Record<string, number> = {};
+
+      // Supprime les lignes d'une petite table dont la colonne « telephone » ou
+      // « nom » correspond à la boutique (ids d'abord : robuste aux variantes
+      // d'écriture du numéro).
+      const purger = async (table: string, colonne: string, valeurs: string[], colonneId = "id") => {
+        if (!valeurs.length) return;
+        let total = 0;
+        for (const valeur of valeurs) {
+          const { data, error } = await supabaseAdmin.from(table).select(colonneId).eq(colonne, valeur).limit(500);
+          if (error) { console.error(`[purge] ${table}`, error.message); continue; }
+          const ids = (data || []).map((ligne) => (ligne as unknown as Record<string, unknown>)[colonneId]).filter(Boolean);
+          if (!ids.length) continue;
+          const { error: erreurSuppression } = await supabaseAdmin.from(table).delete().in(colonneId, ids);
+          if (erreurSuppression) { console.error(`[purge] ${table}`, erreurSuppression.message); continue; }
+          total += ids.length;
+        }
+        effacements[table] = (effacements[table] || 0) + total;
+      };
+
+      // 1) Articles de la boutique.
+      for (let debut = 0; debut < idsArticles.length; debut += 100) {
+        const paquet = idsArticles.slice(debut, debut + 100);
+        const { error } = await supabaseAdmin.from("produits").delete().in("id", paquet);
+        if (error) return jsonResponse(req, { error: "Suppression des articles impossible : " + error.message }, 500);
+        effacements.produits = (effacements.produits || 0) + paquet.length;
+      }
+
+      // 2) Traces de notification et d'abonnement rattachées au numéro.
+      await purger("abonnements_push", "telephone_boutique", listeNumeros);
+      await purger("preferences_notification", "telephone_boutique", listeNumeros);
+      await purger("notifications_boutiquiers", "telephone_boutique", listeNumeros);
+      await purger("suivis_notifications_boutiquiers", "telephone_boutique", listeNumeros);
+
+      // 3) Accès boutique et blocage éventuel.
+      const { error: erreurAcces } = await supabaseAdmin.from("acces_boutiquiers").delete().eq("nom_cle", nomCle);
+      if (erreurAcces) console.error("[purge] acces_boutiquiers", erreurAcces.message);
+      await purger("boutiques_bloquees", "nom_boutique", [nomCle, text(body.nom_boutique, 160)]);
+
+      return jsonResponse(req, {
+        success: true,
+        boutique: nomCle,
+        articles: idsArticles.length,
+        effacements,
+      });
     }
 
     return jsonResponse(req, { error: "Action inconnue" }, 400);

@@ -4882,20 +4882,16 @@ function ouvrirSuppressionBoutique(){
 
 async function supprimerBoutiqueEntiere(cle, affiche){
   try{
-    // 1) Ids réels côté serveur (source de vérité), filtrés canoniquement.
-    const { data, error: erreurLecture } = await supabaseClient.from("produits").select("id, nom_boutique").limit(1000);
-    if(erreurLecture) throw erreurLecture;
-    const ids = (data || [])
-      .filter(p => (cleBoutiqueCanonique(p?.nom_boutique) || "boutique sans nom") === cle)
-      .map(p => Number(p.id));
-    if(ids.length === 0){ alert(`Aucun article trouvé côté serveur pour « ${affiche} ».`); return; }
-    // 2) Suppression en paquets (le filtre in(id…) est limité en longueur d'URL).
-    for(let debut = 0; debut < ids.length; debut += 50){
-      const { error: erreurDelete } = await supabaseClient.from("produits").delete().in("id", ids.slice(debut, debut + 50));
-      if(erreurDelete) throw erreurDelete;
-    }
-    // 3) Nettoyage du blocage éventuel (la boutique n'existe plus).
-    try{ await supabaseClient.from("boutiques_bloquees").delete().eq("nom_boutique", cle); }catch(e){}
+    // 1) Suppression côté SERVEUR (clé de service) : articles, abonnements push,
+    //    préférences e-mail, accès boutique, notifications en attente, blocage.
+    //    L'historique de commandes et de commissions reste conservé.
+    const token = await obtenirTokenAdmin();
+    const resultat = await appelAccesBoutiquier(
+      { action: "admin-supprimer-boutique", nom_boutique: affiche },
+      { adminToken: token }
+    );
+    const traces = resultat?.effacements || {};
+    const ids = new Array(Number(resultat?.articles) || 0).fill(0);
     // 4) Retrait de la mémoire locale puis rechargement du catalogue
     //    (le bloc partage et le mode boutiquier disparaissent automatiquement).
     Object.keys(produitsParCle).forEach(k => {
@@ -4906,7 +4902,11 @@ async function supprimerBoutiqueEntiere(cle, affiche){
     await chargerProduits();
     dessinerGestionArticles();
     construireCategories();
-    alert(`🗑️ Boutique « ${affiche} » supprimée : ${ids.length} article(s) effacés du serveur.`);
+    const details = Object.entries(traces)
+      .filter(([table]) => table !== "produits")
+      .map(([table, nombre]) => `${nombre} ${table.replace(/_/g, " ")}`)
+      .join(", ");
+    alert(`🗑️ Boutique « ${affiche} » supprimée du serveur : ${ids.length} article(s) effacé(s).${details ? "\nTraces effacées : " + details + "." : ""}`);
   } catch(e){
     console.error("Suppression boutique impossible :", e);
     alert("Impossible de supprimer cette boutique : " + (e?.message || e));
@@ -6742,7 +6742,8 @@ async function activerEspaceBoutiquier(){
     }));
     fermerAccesBoutiquier();
     majBandeauBoutiquier();
-    await ouvrirPanneauBoutiquier();
+    // Le mode boutiquier s'ouvre désormais sur sa page dédiée.
+    window.location.href = "mes-articles.html";
   }catch(e){
     statutAccesBoutiquier("❌ " + (e?.message || "Activation impossible."), "#dc2626");
   }

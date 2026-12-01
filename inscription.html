@@ -984,6 +984,27 @@ button, a, input, select, textarea, .carte-produit, .btn-ajouter, .btn-action, .
       <p class="hero-baseline">Ajoutez vos photos, on s'occupe du reste 🚀</p>
     </div>
 
+    <!-- Reprise d'une boutique déjà publiée : un gérant se connecte avec le
+         nom, le numéro et le CODE de partage fourni par le titulaire. -->
+    <div class="carte-formulaire" style="margin-bottom:14px;">
+      <button type="button" class="btn-secondaire" style="width:100%;" onclick="basculerConnexionBoutique()">
+        🔑 Déjà inscrit ? Me connecter à ma boutique
+      </button>
+      <div id="blocConnexionBoutique" style="display:none;margin-top:12px;">
+        <p class="texte-info-conditions" style="margin:0 0 10px;">
+          Le code est celui affiché par le titulaire dans « Mes articles » (<em>Donne mon code</em>).
+        </p>
+        <label class="label" for="cxNomBoutique">Nom de la boutique</label>
+        <input type="text" id="cxNomBoutique" class="champ" placeholder="Ex : Apple. Screen">
+        <label class="label" for="cxTelBoutique">Numéro de la boutique</label>
+        <input type="tel" id="cxTelBoutique" class="champ" inputmode="tel" placeholder="Ex : 76 12 34 56">
+        <label class="label" for="cxCodeBoutique">Code de la boutique</label>
+        <input type="text" id="cxCodeBoutique" class="champ" maxlength="12" autocapitalize="characters" autocomplete="one-time-code" placeholder="Ex : K7M2QP">
+        <button type="button" class="btn-principal" style="width:100%;margin-top:10px;" onclick="connecterBoutiqueExistante()">Se connecter à ma boutique</button>
+        <p id="cxStatut" style="font-size:13px;min-height:18px;margin:10px 0 0;"></p>
+      </div>
+    </div>
+
     <form id="formInscription" class="carte-formulaire" onsubmit="return envoyerSoumission(event)">
 
       <label class="label">Vos photos d'articles (une photo = un article)</label>
@@ -2369,6 +2390,48 @@ if(document.readyState === "loading"){
 } else {
   initialiserPageInscription();
 }
+
+/* Connexion d'un gérant à une boutique existante (nom + numéro + code). */
+function basculerConnexionBoutique(){
+  const bloc = document.getElementById("blocConnexionBoutique");
+  if(!bloc) return;
+  bloc.style.display = bloc.style.display === "none" || !bloc.style.display ? "block" : "none";
+}
+
+async function connecterBoutiqueExistante(){
+  const nom = (document.getElementById("cxNomBoutique").value || "").trim();
+  const tel = (document.getElementById("cxTelBoutique").value || "").trim();
+  const code = (document.getElementById("cxCodeBoutique").value || "").trim().toUpperCase();
+  const zone = document.getElementById("cxStatut");
+  const dire = (message, couleur) => { if(zone){ zone.textContent = message; zone.style.color = couleur || "#475569"; } };
+  if(!nom || !tel || !code){ dire("Renseignez le nom, le numéro et le code de la boutique.", "#dc2626"); return; }
+  dire("⏳ Vérification…");
+  try{
+    const reponse = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/acces-boutiquier`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "connexion-boutique", nom_boutique: nom, telephone: tel, code: code }),
+    });
+    const resultat = await reponse.json().catch(() => ({}));
+    if(!reponse.ok || !resultat.success){
+      dire("❌ " + (resultat.error || "Connexion impossible."), "#dc2626");
+      return;
+    }
+    localStorage.setItem("ps_mode_boutiquier", JSON.stringify({
+      nom_affiche: resultat.nom_affiche,
+      telephone: tel,
+      telephone_masque: resultat.telephone_masque,
+      code: code,
+    }));
+    dire("✅ Connexion réussie — ouverture de vos articles…", "#16a34a");
+    window.location.href = "mes-articles.html";
+  }catch(erreur){
+    dire("❌ " + (erreur?.message || "Connexion impossible."), "#dc2626");
+  }
+}
+
+window.basculerConnexionBoutique = basculerConnexionBoutique;
+window.connecterBoutiqueExistante = connecterBoutiqueExistante;
 
 /* Mode boutiquier : au-delà de 5 articles publiés, la boutique est reconnue
    par le serveur et le bandeau de la page de remerciement s'affiche. Il ouvre

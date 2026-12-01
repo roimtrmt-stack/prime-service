@@ -23,7 +23,7 @@
   header a{
     color:#fff;text-decoration:none;font-size:22px;line-height:1;
     width:36px;height:36px;display:flex;align-items:center;justify-content:center;
-    border-radius:10px;background:rgba(255,255,255,.12);
+    border-radius:10px;background:rgba(255,255,255,.12);flex:0 0 36px;
   }
   header .titre{font-weight:800;font-size:16px;letter-spacing:.2px}
   header .sous{font-size:12px;opacity:.85}
@@ -32,13 +32,14 @@
     background:#fff;border:1px solid var(--bord);border-radius:14px;
     padding:14px;margin-bottom:14px;box-shadow:0 1px 2px rgba(15,23,42,.04);
   }
+  .carte h2{margin:0 0 8px;font-size:15px}
   .resume{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-  .resume .compteur{
+  .compteur{
     background:#ecfdf5;color:var(--vert-fonce);border:1px solid #bbf7d0;
     border-radius:12px;padding:8px 12px;font-weight:800;font-size:13px;
   }
-  .resume .tel{font-size:13px;color:var(--gris)}
-  .note{font-size:12px;color:var(--gris);margin:10px 0 0;line-height:1.5}
+  .tel{font-size:13px;color:var(--gris)}
+  .note{font-size:12px;color:var(--gris);margin:10px 0 0;line-height:1.55}
   .article{
     display:flex;gap:12px;align-items:flex-start;background:#fff;
     border:1px solid var(--bord);border-radius:14px;padding:12px;margin-bottom:10px;
@@ -49,26 +50,31 @@
     font-size:24px;color:#94a3b8;
   }
   .article .infos{flex:1;min-width:0}
-  .article .nom{
-    font-weight:700;font-size:14px;margin:0 0 2px;overflow-wrap:anywhere;
+  .article .nom{font-weight:700;font-size:14px;margin:0 0 2px;overflow-wrap:anywhere}
+  .article .prix{font-weight:800;font-size:15px;color:var(--bleu);margin:0 0 6px}
+  .etat{
+    display:inline-block;font-size:11px;font-weight:800;border-radius:999px;
+    padding:3px 9px;margin:0 0 8px;background:#fef2f2;color:var(--rouge);
+    border:1px solid #fecaca;
   }
-  .article .prix{font-weight:800;font-size:15px;color:var(--bleu);margin:0 0 8px}
-  .ligne-prix{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-  .ligne-prix input{
-    flex:1;min-width:0;padding:9px 10px;border:1px solid var(--bord);border-radius:10px;
-    font-size:15px;font-weight:700;color:var(--texte);background:#fff;
+  .etat.dispo{background:#ecfdf5;color:#15803d;border-color:#bbf7d0}
+  .champs{display:flex;gap:8px;margin-bottom:8px}
+  .champs label{flex:1;font-size:11px;font-weight:700;color:var(--gris);display:block}
+  .champs input{
+    width:100%;margin-top:3px;padding:9px 10px;border:1px solid var(--bord);
+    border-radius:10px;font-size:15px;font-weight:700;color:var(--texte);background:#fff;
   }
   .boutons{display:flex;gap:8px;flex-wrap:wrap}
   button{
     font-family:inherit;font-size:13px;font-weight:700;border-radius:10px;
     padding:9px 12px;border:1px solid transparent;cursor:pointer;
   }
+  button:disabled{opacity:.55}
   .btn-vert{background:var(--vert);color:#fff}
-  .btn-vert:disabled{opacity:.55}
   .btn-rouge{background:#fef2f2;color:var(--rouge);border-color:#fecaca}
   .btn-neutre{background:#f8fafc;color:var(--gris);border-color:var(--bord)}
   .btn-lien{
-    display:inline-block;text-align:center;text-decoration:none;width:100%;
+    display:block;text-align:center;text-decoration:none;
     padding:11px;border-radius:12px;font-weight:700;font-size:14px;
   }
   .btn-lien.vert{background:var(--vert);color:#fff}
@@ -77,10 +83,23 @@
     width:100%;padding:12px;border:1px solid var(--bord);border-radius:12px;
     font-size:15px;font-family:inherit;background:#fff;margin-bottom:10px;
   }
-  label{display:block;font-size:12px;font-weight:700;color:var(--gris);margin:0 0 4px}
-  #statut{font-size:13px;min-height:18px;margin:10px 0 0}
+  label.bloc{display:block;font-size:12px;font-weight:700;color:var(--gris);margin:0 0 4px}
+  .zonne-statut{font-size:13px;min-height:18px;margin:10px 0 0}
   .vide{text-align:center;color:var(--gris);font-size:14px;padding:24px 8px}
   .masque{display:none !important}
+  .code-bloc{
+    background:linear-gradient(135deg,#14532d,#166534);color:#fff;border-radius:14px;
+    padding:16px;margin-bottom:14px;
+  }
+  .code-valeur{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;
+    letter-spacing:6px;font-weight:800;text-align:center;margin:10px 0;
+  }
+  .code-mini{font-size:12px;opacity:.85;text-align:center}
+  .code-boutons{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+  .code-boutons button{background:rgba(255,255,255,.16);color:#fff;border:none}
+  .separateur{display:flex;align-items:center;gap:10px;color:#94a3b8;font-size:12px;margin:16px 0}
+  .separateur::before,.separateur::after{content:"";flex:1;height:1px;background:var(--bord)}
 </style>
 </head>
 <body>
@@ -95,22 +114,71 @@
 
 <main>
 
-  <!-- Écran de déverrouillage : seulement si cet appareil n'a pas déjà sa session -->
-  <section id="ecranCle" class="carte masque">
-    <h2 style="margin:0 0 6px;font-size:16px;">🔒 Déverrouiller mon espace</h2>
-    <p class="note" style="margin:0 0 12px;">
-      Entrez le <strong>nom exact de votre boutique</strong> et le <strong>numéro utilisé pour publier</strong>
-      (plus de 5 articles requis).
-    </p>
-    <label for="champNom">Nom de la boutique</label>
-    <input id="champNom" class="champ" type="text" autocomplete="organization" placeholder="Ex : Apple. Screen">
-    <label for="champTel">Numéro de publication</label>
-    <input id="champTel" class="champ" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ex : 76 12 34 56">
-    <button class="btn-vert" style="width:100%;padding:12px;font-size:15px;" onclick="deverrouiller()">🔓 Déverrouiller</button>
-    <p id="statutCle" style="font-size:13px;min-height:18px;margin:10px 0 0;"></p>
+  <!-- Écran 1 : identifier la boutique -->
+  <section id="ecranAccueil" class="masque">
+    <div class="carte">
+      <h2>📱 Ce téléphone est celui de la boutique</h2>
+      <p class="note" style="margin:0 0 12px;">
+        Nom exact de la boutique et numéro utilisé pour publier (plus de 5 articles requis).
+      </p>
+      <label class="bloc" for="champNom">Nom de la boutique</label>
+      <input id="champNom" class="champ" type="text" autocomplete="organization" placeholder="Ex : Apple. Screen">
+      <label class="bloc" for="champTel">Numéro de publication</label>
+      <input id="champTel" class="champ" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ex : 76 12 34 56">
+      <button class="btn-vert" style="width:100%;padding:12px;font-size:15px;" onclick="deverrouillerAppareil()">🔓 Continuer</button>
+      <p id="statutAccueil" class="zonne-statut"></p>
+    </div>
+
+    <div class="separateur">ou</div>
+
+    <div class="carte">
+      <h2>🔑 J'ai le code de la boutique</h2>
+      <p class="note" style="margin:0 0 12px;">
+        Un gérant vous a donné le code : connectez-vous depuis ce téléphone.
+      </p>
+      <label class="bloc" for="champNomCode">Nom de la boutique</label>
+      <input id="champNomCode" class="champ" type="text" placeholder="Ex : Apple. Screen">
+      <label class="bloc" for="champTelCode">Numéro de la boutique</label>
+      <input id="champTelCode" class="champ" type="tel" inputmode="tel" placeholder="Ex : 76 12 34 56">
+      <label class="bloc" for="champCodeConnexion">Code de la boutique</label>
+      <input id="champCodeConnexion" class="champ" type="text" inputmode="text" autocapitalize="characters"
+             autocomplete="one-time-code" maxlength="12" placeholder="Ex : K7M2QP">
+      <button class="btn-vert" style="width:100%;padding:12px;font-size:15px;" onclick="connexionParCode()">🔑 Me connecter</button>
+      <p id="statutConnexion" class="zonne-statut"></p>
+    </div>
   </section>
 
-  <!-- Liste des articles de la boutique -->
+  <!-- Écran 2 : saisir le code quand l'appareil est reconnu -->
+  <section id="ecranCode" class="masque">
+    <div class="carte">
+      <h2>🔑 Code de la boutique</h2>
+      <p class="note" style="margin:0 0 12px;">
+        Le code protège vos prix, votre stock et vos articles. Saisissez-le pour continuer.
+      </p>
+      <label class="bloc" for="champCode">Code</label>
+      <input id="champCode" class="champ" type="text" inputmode="text" autocapitalize="characters"
+             autocomplete="one-time-code" maxlength="12" placeholder="Ex : K7M2QP">
+      <button class="btn-vert" style="width:100%;padding:12px;font-size:15px;" onclick="validerCodeSaisi()">✅ Ouvrir mes articles</button>
+      <button class="btn-neutre" style="width:100%;margin-top:8px;padding:11px;" onclick="demanderCode()">📲 Donne mon code</button>
+      <p class="note" style="margin-top:10px;">
+        « Donne mon code » affiche le code <strong>3 fois par jour maximum</strong> et l'envoie en
+        notification : il disparaît au bout de <strong>30 minutes</strong>.
+      </p>
+      <p id="statutCode" class="zonne-statut"></p>
+    </div>
+
+    <div id="blocCodeRevele" class="code-bloc masque">
+      <div class="code-mini">Votre code de boutique</div>
+      <div class="code-valeur" id="valeurCode"></div>
+      <div class="code-mini" id="compteAReboursCode"></div>
+      <div class="code-boutons">
+        <button onclick="copierCode()">📋 Copier</button>
+        <button onclick="cacherCode()">✕ Fermer</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Écran 3 : articles -->
   <section id="ecranArticles" class="masque">
     <div class="carte">
       <div class="resume">
@@ -118,10 +186,14 @@
         <span class="tel">📞 <strong id="telMasque"></strong> 🔒</span>
       </div>
       <p class="note">
-        Modifiez le <strong>prix</strong> ou <strong>supprimez</strong> un article : les changements sont
-        visibles immédiatement pour les clients. Le numéro de la boutique est verrouillé.
+        Modifiez le <strong>prix</strong> ou le <strong>stock</strong>, supprimez un article :
+        les changements sont visibles immédiatement pour les clients.
       </p>
-      <p id="statut" style="font-size:13px;min-height:18px;margin:10px 0 0;"></p>
+      <div class="boutons" style="margin-top:10px;">
+        <button class="btn-neutre" onclick="afficherEcranCode()">🔑 Code de la boutique</button>
+        <button class="btn-neutre" onclick="deconnecter()">🚪 Quitter</button>
+      </div>
+      <p id="statut" class="zonne-statut"></p>
     </div>
 
     <div id="listeArticles"></div>
@@ -139,6 +211,8 @@
   var FONCTION_ACCES = "https://kfxalpvbtbvkncztjwzc.supabase.co/functions/v1/acces-boutiquier";
   var CLE_SESSION_BOUTIQUIER = "ps_mode_boutiquier";
   var PRIX_MINIMUM = 1000;
+  var STOCK_MAX = 9999;
+  var MINUTERIE_CODE = null;
 
   var session = lireSession();
   var articles = [];
@@ -151,6 +225,10 @@
       if(!objet || !objet.nom_affiche || !objet.telephone) return null;
       return objet;
     }catch(e){ return null; }
+  }
+
+  function enregistrerSession(){
+    try{ localStorage.setItem(CLE_SESSION_BOUTIQUIER, JSON.stringify(session)); }catch(e){}
   }
 
   function appel(corps){
@@ -178,43 +256,157 @@
     zone.style.color = couleur || "#475569";
   }
 
-  function afficherEcranCle(message, couleur){
-    document.getElementById("ecranCle").classList.remove("masque");
-    document.getElementById("ecranArticles").classList.add("masque");
-    if(message) statut(message, couleur, "statutCle");
+  function montrer(id){
+    ["ecranAccueil","ecranCode","ecranArticles"].forEach(function(ecran){
+      document.getElementById(ecran).classList.toggle("masque", ecran !== id);
+    });
   }
 
-  function afficherEcranArticles(){
-    document.getElementById("ecranCle").classList.add("masque");
-    document.getElementById("ecranArticles").classList.remove("masque");
-  }
-
-  function deverrouiller(){
+  /* ---------- Écran 1 : appareil enregistré ---------- */
+  function deverrouillerAppareil(){
     var nom = (document.getElementById("champNom").value || "").trim();
     var tel = (document.getElementById("champTel").value || "").trim();
-    if(!nom || !tel){ statut("Renseignez le nom de la boutique et le numéro.", "#dc2626", "statutCle"); return; }
-    statut("⏳ Vérification…", "#475569", "statutCle");
+    if(!nom || !tel){ statut("Renseignez le nom de la boutique et le numéro.", "#dc2626", "statutAccueil"); return; }
+    statut("⏳ Vérification…", "#475569", "statutAccueil");
     appel({ action:"activer-si-eligible", nom_boutique: nom, telephone: tel })
       .then(function(resultat){
         if(!resultat.eligible){
-          statut("❌ " + (resultat.message || "Accès refusé."), "#dc2626", "statutCle");
+          statut("❌ " + (resultat.message || "Accès refusé."), "#dc2626", "statutAccueil");
           return;
         }
         session = {
-          nom_cle: (nom || "").toLowerCase(),
           nom_affiche: resultat.nom_affiche,
           telephone: tel,
           telephone_masque: resultat.telephone_masque
         };
-        try{ localStorage.setItem(CLE_SESSION_BOUTIQUIER, JSON.stringify(session)); }catch(e){}
-        demarrer();
+        enregistrerSession();
+        afficherEcranCode();
       })
-      .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutCle"); });
+      .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutAccueil"); });
   }
 
+  /* ---------- Écran 1 : connexion avec un code partagé ---------- */
+  function connexionParCode(){
+    var nom = (document.getElementById("champNomCode").value || "").trim();
+    var tel = (document.getElementById("champTelCode").value || "").trim();
+    var code = (document.getElementById("champCodeConnexion").value || "").trim().toUpperCase();
+    if(!nom || !tel || !code){
+      statut("Renseignez le nom, le numéro et le code.", "#dc2626", "statutConnexion");
+      return;
+    }
+    statut("⏳ Vérification…", "#475569", "statutConnexion");
+    appel({ action:"connexion-boutique", nom_boutique: nom, telephone: tel, code: code })
+      .then(function(resultat){
+        session = {
+          nom_affiche: resultat.nom_affiche,
+          telephone: tel,
+          telephone_masque: resultat.telephone_masque,
+          code: code
+        };
+        enregistrerSession();
+        demarrer();
+      })
+      .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutConnexion"); });
+  }
+
+  /* ---------- Écran 2 : code ---------- */
+  function afficherEcranCode(){
+    montrer("ecranCode");
+    document.getElementById("enteteBoutique").textContent = session ? session.nom_affiche : "Espace boutiquier";
+    statut("", "#475569", "statutCode");
+  }
+
+  function validerCodeSaisi(){
+    var code = (document.getElementById("champCode").value || "").trim().toUpperCase();
+    if(!code){ statut("Saisissez votre code.", "#dc2626", "statutCode"); return; }
+    session.code = code;
+    enregistrerSession();
+    demarrer();
+  }
+
+  function demanderCode(){
+    if(!session){ montrer("ecranAccueil"); return; }
+    statut("⏳ Préparation du code…", "#475569", "statutCode");
+    appel({ action:"code-boutique", nom_boutique: session.nom_affiche, telephone: session.telephone })
+      .then(function(resultat){
+        session.code = resultat.code;
+        enregistrerSession();
+        document.getElementById("champCode").value = resultat.code;
+        afficherCodeRevele(resultat.code, resultat.visible_jusqua);
+        var reste = Number(resultat.reste_aujourdhui) || 0;
+        statut(reste > 0
+          ? "✅ Code prêt. Vous pouvez encore l'afficher " + reste + " fois aujourd'hui."
+          : "✅ Code prêt. Dernier affichage de la journée.", "#16a34a", "statutCode");
+      })
+      .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutCode"); });
+  }
+
+  function afficherCodeRevele(code, visibleJusqua){
+    var bloc = document.getElementById("blocCodeRevele");
+    bloc.classList.remove("masque");
+    document.getElementById("valeurCode").textContent = code.slice(0,3) + " " + code.slice(3);
+    demarrerCompteARebours(visibleJusqua);
+    envoyerNotificationCode(code, visibleJusqua);
+  }
+
+  function demarrerCompteARebours(visibleJusqua){
+    if(MINUTERIE_CODE) clearInterval(MINUTERIE_CODE);
+    var fin = new Date(visibleJusqua).getTime();
+    var zone = document.getElementById("compteAReboursCode");
+    function tic(){
+      var reste = fin - Date.now();
+      if(!(reste > 0)){
+        clearInterval(MINUTERIE_CODE);
+        MINUTERIE_CODE = null;
+        cacherCode();
+        statut("⌛ Le code a expiré : cliquez de nouveau sur « Donne mon code ».", "#475569", "statutCode");
+        return;
+      }
+      var minutes = Math.floor(reste / 60000);
+      var secondes = Math.floor((reste % 60000) / 1000);
+      zone.textContent = "Visible encore " + minutes + " min " +
+        (secondes < 10 ? "0" : "") + secondes + " s";
+    }
+    tic();
+    MINUTERIE_CODE = setInterval(tic, 1000);
+  }
+
+  function cacherCode(){
+    document.getElementById("blocCodeRevele").classList.add("masque");
+    if(MINUTERIE_CODE){ clearInterval(MINUTERIE_CODE); MINUTERIE_CODE = null; }
+  }
+
+  function copierCode(){
+    var code = (document.getElementById("valeurCode").textContent || "").replace(/\s+/g, "");
+    if(!code) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(function(){
+        statut("📋 Code copié.", "#16a34a", "statutCode");
+      }).catch(function(){ statut("Copie impossible — notez le code à la main.", "#dc2626", "statutCode"); });
+    } else {
+      statut("Copie non disponible — notez le code à la main.", "#475569", "statutCode");
+    }
+  }
+
+  /* Le code part aussi en notification (si autorisé) et disparaît au bout de
+     30 minutes, comme l'affichage. */
+  function envoyerNotificationCode(code, visibleJusqua){
+    try{
+      if(!("Notification" in window) || Notification.permission !== "granted") return;
+      var notification = new Notification("🔑 Code boutique — " + (session ? session.nom_affiche : "Prime Service"), {
+        body: "Code : " + code + " — à conserver 30 minutes maximum.",
+        tag: "code-boutique-prime-service"
+      });
+      var delai = Math.max(0, new Date(visibleJusqua).getTime() - Date.now());
+      setTimeout(function(){ try{ notification.close(); }catch(e){} }, delai);
+    }catch(e){ /* notification indisponible : le code reste affiché 30 min */ }
+  }
+
+  /* ---------- Écran 3 : articles ---------- */
   function demarrer(){
-    if(!session){ afficherEcranCle(); return; }
-    afficherEcranArticles();
+    if(!session){ montrer("ecranAccueil"); return; }
+    if(!session.code){ afficherEcranCode(); return; }
+    montrer("ecranArticles");
     document.getElementById("enteteBoutique").textContent = session.nom_affiche;
     document.getElementById("telMasque").textContent = session.telephone_masque || "—";
     chargerArticles();
@@ -222,9 +414,13 @@
 
   function chargerArticles(){
     statut("⏳ Chargement de vos articles…");
-    document.getElementById("listeArticles").innerHTML =
-      '<div class="vide">⏳ Chargement…</div>';
-    appel({ action:"mes-produits", nom_boutique: session.nom_affiche, telephone: session.telephone })
+    document.getElementById("listeArticles").innerHTML = '<div class="vide">⏳ Chargement…</div>';
+    appel({
+      action:"mes-produits",
+      nom_boutique: session.nom_affiche,
+      telephone: session.telephone,
+      code: session.code
+    })
       .then(function(resultat){
         articles = resultat.produits || [];
         if(resultat.nom_affiche) document.getElementById("enteteBoutique").textContent = resultat.nom_affiche;
@@ -234,6 +430,13 @@
       })
       .catch(function(erreur){
         document.getElementById("listeArticles").innerHTML = "";
+        if(/code/i.test(erreur.message)){
+          session.code = null;
+          enregistrerSession();
+          afficherEcranCode();
+          statut("❌ " + erreur.message, "#dc2626", "statutCode");
+          return;
+        }
         statut("❌ " + erreur.message, "#dc2626");
       });
   }
@@ -251,26 +454,28 @@
       var bloc = document.createElement("div");
       bloc.className = "article";
       bloc.setAttribute("data-id", String(article.id));
-
-      var visuel = article.image_url
-        ? '<img src="' + echapper(article.image_url) + '" alt="">'
-        : '<div class="sans-photo">🖼️</div>';
-
+      var stock = (article.stock === null || article.stock === undefined) ? "" : Number(article.stock);
+      var epuise = article.masque === true || stock === 0;
       bloc.innerHTML =
-        visuel +
+        (article.image_url
+          ? '<img src="' + echapper(article.image_url) + '" alt="">'
+          : '<div class="sans-photo">🖼️</div>') +
         '<div class="infos">' +
           '<p class="nom">' + echapper(article.nom) + '</p>' +
           '<p class="prix">' + fcfa(article.prix) + '</p>' +
-          '<div class="ligne-prix">' +
-            '<input type="number" inputmode="numeric" min="' + PRIX_MINIMUM + '" step="1" ' +
-              'value="' + Number(article.prix) + '" aria-label="Nouveau prix">' +
-            '<button class="btn-vert" data-action="prix">💾 Enregistrer</button>' +
+          '<span class="etat' + (epuise ? "" : " dispo") + '">' +
+            (epuise ? "⛔ Épuisé — masqué" : "✅ En vente") + '</span>' +
+          '<div class="champs">' +
+            '<label>Prix (FCFA)<input type="number" inputmode="numeric" min="' + PRIX_MINIMUM +
+              '" step="1" value="' + Number(article.prix) + '"></label>' +
+            '<label>Stock<input type="number" inputmode="numeric" min="0" max="' + STOCK_MAX +
+              '" step="1" value="' + (stock === "" ? "" : stock) + '"></label>' +
           '</div>' +
           '<div class="boutons">' +
+            '<button class="btn-vert" data-action="enregistrer">💾 Enregistrer</button>' +
             '<button class="btn-rouge" data-action="supprimer">🗑️ Supprimer</button>' +
           '</div>' +
         '</div>';
-
       zone.appendChild(bloc);
     });
   }
@@ -289,34 +494,60 @@
     return null;
   }
 
-  function enregistrerPrix(bloc, bouton){
+  function majEtiquette(bloc, article){
+    var etat = bloc.querySelector(".etat");
+    if(!etat) return;
+    var epuise = article.masque === true || Number(article.stock) === 0;
+    etat.textContent = epuise ? "⛔ Épuisé — masqué" : "✅ En vente";
+    etat.className = "etat" + (epuise ? "" : " dispo");
+  }
+
+  function enregistrer(bloc, bouton){
     var article = articleDe(bloc);
     if(!article) return;
-    var champ = bloc.querySelector('input[type="number"]');
-    var prix = Math.round(Number(champ.value));
+    var champPrix = bloc.querySelectorAll('input[type="number"]')[0];
+    var champStock = bloc.querySelectorAll('input[type="number"]')[1];
+    var prix = Math.round(Number(champPrix.value));
     if(!isFinite(prix) || prix < PRIX_MINIMUM){
       statut("❌ Prix minimum " + fcfa(PRIX_MINIMUM) + ".", "#dc2626");
       return;
     }
-    if(prix === Number(article.prix)){
-      statut("Ce prix est déjà celui affiché.", "#475569");
+    var stockBrut = (champStock.value || "").trim();
+    var stock = stockBrut === "" ? null : Math.round(Number(stockBrut));
+    if(stock !== null && (!isFinite(stock) || stock < 0 || stock > STOCK_MAX)){
+      statut("❌ Stock entre 0 et " + STOCK_MAX + ".", "#dc2626");
       return;
     }
+    var changementsIdentiques = prix === Number(article.prix) &&
+      (stock === null ? article.stock === null : Number(article.stock) === stock);
+    if(changementsIdentiques){ statut("Rien n'a changé.", "#475569"); return; }
+
     bouton.disabled = true;
     bouton.textContent = "⏳";
-    appel({
+    var corps = {
       action:"modifier-produit",
       nom_boutique: session.nom_affiche,
       telephone: session.telephone,
+      code: session.code,
       id: article.id,
       prix: prix
-    })
+    };
+    if(stock !== null) corps.stock = stock;
+
+    appel(corps)
       .then(function(resultat){
-        article.prix = (resultat.produit && resultat.produit.prix) || prix;
-        var ligne = bloc.querySelector(".prix");
-        if(ligne) ligne.textContent = fcfa(article.prix);
-        champ.value = article.prix;
-        statut("✅ Prix mis à jour : " + fcfa(article.prix) + ".", "#16a34a");
+        var produit = resultat.produit || {};
+        article.prix = produit.prix != null ? produit.prix : prix;
+        if(stock !== null){
+          article.stock = produit.stock != null ? produit.stock : stock;
+          article.masque = produit.masque != null ? produit.masque : (stock === 0);
+        }
+        bloc.querySelector(".prix").textContent = fcfa(article.prix);
+        if(champPrix) champPrix.value = article.prix;
+        if(champStock && article.stock !== null) champStock.value = article.stock;
+        majEtiquette(bloc, article);
+        statut("✅ Article enregistré — prix " + fcfa(article.prix) +
+          (article.stock !== null ? ", stock " + article.stock : "") + ".", "#16a34a");
       })
       .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626"); })
       .then(function(){
@@ -335,6 +566,7 @@
       action:"supprimer-produit",
       nom_boutique: session.nom_affiche,
       telephone: session.telephone,
+      code: session.code,
       id: article.id
     })
       .then(function(){
@@ -355,20 +587,40 @@
       });
   }
 
+  function deconnecter(){
+    if(!confirm("Quitter le mode boutiquier sur ce téléphone ?")) return;
+    try{ localStorage.removeItem(CLE_SESSION_BOUTIQUIER); }catch(e){}
+    session = null;
+    articles = [];
+    montrer("ecranAccueil");
+    statut("", "#475569", "statutAccueil");
+  }
+
   document.getElementById("listeArticles").addEventListener("click", function(evenement){
     var bouton = evenement.target.closest("button[data-action]");
     if(!bouton) return;
     var bloc = bouton.closest(".article");
     if(!bloc) return;
-    if(bouton.getAttribute("data-action") === "prix") enregistrerPrix(bloc, bouton);
+    if(bouton.getAttribute("data-action") === "enregistrer") enregistrer(bloc, bouton);
     else supprimer(bloc, bouton);
   });
 
   document.getElementById("champTel").addEventListener("keydown", function(evenement){
-    if(evenement.key === "Enter") deverrouiller();
+    if(evenement.key === "Enter") deverrouillerAppareil();
+  });
+  document.getElementById("champCode").addEventListener("keydown", function(evenement){
+    if(evenement.key === "Enter") validerCodeSaisi();
   });
 
-  window.deverrouiller = deverrouiller;
+  window.deverrouillerAppareil = deverrouillerAppareil;
+  window.connexionParCode = connexionParCode;
+  window.validerCodeSaisi = validerCodeSaisi;
+  window.demanderCode = demanderCode;
+  window.copierCode = copierCode;
+  window.cacherCode = cacherCode;
+  window.deconnecter = deconnecter;
+  window.afficherEcranCode = afficherEcranCode;
+
   demarrer();
 })();
 </script>
