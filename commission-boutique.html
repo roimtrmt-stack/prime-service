@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14532d">
+<title>Prime Service — Mes ventes de la semaine</title>
+<style>
+  :root{
+    --vert:#16a34a; --vert-fonce:#14532d; --orange:#f97316; --bleu:#2563eb;
+    --texte:#0f172a; --gris:#475569; --bord:#e2e8f0; --fond:#f6f8fb;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--fond);color:var(--texte);padding-bottom:28px;
+  }
+  header{background:var(--vert-fonce);color:#fff;padding:14px 16px 18px;box-shadow:0 2px 10px rgba(15,23,42,.25);}
+  header .marque{font-size:13px;letter-spacing:.4px;opacity:.85;text-transform:uppercase;font-weight:700}
+  header h1{margin:4px 0 2px;font-size:20px}
+  header .periode{font-size:13px;opacity:.9}
+  main{max-width:560px;margin:0 auto;padding:16px}
+  .carte{background:#fff;border:1px solid var(--bord);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+  .du{background:linear-gradient(135deg,#14532d,#166534);color:#fff;border:0;box-shadow:0 8px 24px rgba(20,83,45,.25);}
+  .du .libelle{font-size:13px;opacity:.9;letter-spacing:.3px}
+  .du .montant{font-size:36px;font-weight:900;margin:6px 0 2px;letter-spacing:-.5px}
+  .du .sous{font-size:13px;opacity:.9}
+  .du .benef{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;}
+  .pastille{width:34px;height:34px;border-radius:10px;background:#fff;color:#c2410c;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;}
+  .numero{font-weight:800;letter-spacing:.6px;font-size:15px}
+  h2{font-size:15px;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--gris);padding:0 0 8px;font-weight:800;}
+  th.droite,td.droite{text-align:right}
+  td{padding:9px 0;border-top:1px solid #f1f5f9}
+  tr.jour td:first-child{font-weight:700}
+  tr.aujourdhui td{background:#f0fdf4}
+  tr.aujourdhui td:first-child{border-radius:8px 0 0 8px;padding-left:8px}
+  tr.aujourdhui td:last-child{border-radius:0 8px 8px 0;padding-right:8px}
+  tr.total td{border-top:2px solid var(--bord);font-weight:900;font-size:15px;padding-top:12px}
+  .nb{display:inline-block;min-width:26px;text-align:center;background:#eff6ff;color:var(--bleu);border-radius:8px;padding:2px 6px;font-weight:800;font-size:12px;}
+  .valeur{font-weight:800}
+  .actions{display:flex;flex-direction:column;gap:10px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:16px;font-size:15px;font-weight:900;font-family:inherit;cursor:pointer;text-decoration:none;}
+  .btn-orange{background:var(--orange);color:#fff;box-shadow:0 6px 0 #9a3412}
+  .btn-orange:active{transform:translateY(3px);box-shadow:0 3px 0 #9a3412}
+  .btn-neutre{background:#f8fafc;color:var(--gris);border:1px solid var(--bord);font-weight:800;font-size:14px}
+  .aide{font-size:12px;color:var(--gris);line-height:1.55;margin:12px 0 0}
+  .aide ol{margin:6px 0 0;padding-left:18px}
+  .aide li{margin-bottom:3px}
+  .guide{display:none;margin-top:12px;border-top:1px dashed var(--bord);padding-top:12px}
+  .guide.ouvert{display:block}
+  .rappel{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:12px;font-size:13px;line-height:1.5;margin-top:4px;}
+  .pied{text-align:center;font-size:11px;color:#94a3b8;margin-top:8px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#0f172a;color:#fff;font-size:13px;font-weight:700;padding:10px 16px;border-radius:999px;opacity:0;transition:.25s;z-index:40;pointer-events:none;}
+  .toast.visible{opacity:1;transform:translateX(-50%) translateY(0)}
+  .chargement{text-align:center;color:var(--gris);font-size:14px;padding:28px 0}
+  .erreur{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:14px;padding:16px;font-size:14px;line-height:1.55}
+  .lien-retour{display:block;text-align:center;margin-top:14px;font-size:13px;color:var(--bleu);font-weight:700;text-decoration:none}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="marque">Prime Service</div>
+  <h1>Mes ventes de la semaine</h1>
+  <div class="periode" id="periode">Chargement…</div>
+</header>
+
+<main>
+  <div id="chargement" class="carte chargement">⏳ Chargement de vos ventes…</div>
+
+  <div id="erreur" class="carte erreur" hidden>
+    <strong>Lien indisponible</strong>
+    <p id="messageErreur" style="margin:8px 0 0;"></p>
+    <a class="lien-retour" href="index.html">Retour au site Prime Service</a>
+  </div>
+
+  <div id="contenu" hidden>
+    <section class="carte du">
+      <div class="libelle">Commission à verser</div>
+      <div class="montant" id="montantTotal">—</div>
+      <div class="sous" id="sousTitre">—</div>
+      <div class="benef">
+        <div class="pastille">OM</div>
+        <div>
+          <div style="opacity:.82;font-size:12px;">Orange Money — Prime Service</div>
+          <div class="numero" id="numeroAffiche">—</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="carte">
+      <h2>📅 Articles vendus, jour par jour</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Jour</th>
+            <th class="droite">Articles vendus</th>
+            <th class="droite">Commission</th>
+          </tr>
+        </thead>
+        <tbody id="lignes"></tbody>
+      </table>
+      <p class="aide">Le nombre d'articles vendus compte les quantités : un client qui prend 2 articles compte 2 ici. La commission, elle, reste celle réellement due sur chaque article.</p>
+    </section>
+
+    <section class="carte">
+      <div class="actions">
+        <button class="btn btn-orange" type="button" onclick="payerOrange()">📲 Payer par Orange Money</button>
+        <button class="btn btn-neutre" type="button" onclick="copierNumero()">📋 Copier le numéro <span id="numeroBouton">—</span></button>
+      </div>
+      <div class="rappel" id="rappelPaiement">—</div>
+      <div class="guide" id="guide">
+        <p class="aide" style="margin-top:0;"><strong>Comment payer en 4 étapes</strong></p>
+        <ol class="aide">
+          <li>Composez <strong>#144#</strong> sur votre téléphone.</li>
+          <li>Choisissez <strong>Transfert d'argent</strong>.</li>
+          <li>Saisissez le numéro <strong id="numeroEtapes">—</strong>.</li>
+          <li>Montant : <strong id="montantEtapes">—</strong>, puis validez avec votre code secret.</li>
+        </ol>
+        <p class="aide">Le bouton n'a pas ouvert Orange Money ? Composez #144# à la main.</p>
+      </div>
+      <p class="pied">Paiement direct par Orange Money · aucun frais Prime Service en plus</p>
+    </section>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var FONCTION = "https://kfxalpvbtbvkncztjwzc.supabase.co/functions/v1/commission-boutique";
+  var token = new URLSearchParams(window.location.search).get("t") || "";
+  var numero = "";
+  var total = 0;
+
+  function fcfa(montant){
+    return Math.round(Number(montant) || 0).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") + " FCFA";
+  }
+
+  function afficherErreur(message){
+    document.getElementById("chargement").hidden = true;
+    document.getElementById("contenu").hidden = true;
+    document.getElementById("erreur").hidden = false;
+    document.getElementById("messageErreur").textContent = message;
+  }
+
+  function afficherToast(message){
+    var toast = document.getElementById("toast");
+    toast.textContent = message;
+    toast.classList.add("visible");
+    clearTimeout(window.__toast);
+    window.__toast = setTimeout(function(){ toast.classList.remove("visible"); }, 2200);
+  }
+
+  function formaterNumero(brut){
+    var chiffres = String(brut || "").replace(/\D/g, "").slice(-8);
+    return chiffres.length === 8 ? chiffres.slice(0,2) + " " + chiffres.slice(2,4) + " " + chiffres.slice(4,6) + " " + chiffres.slice(6) : String(brut || "");
+  }
+
+  function dessiner(donnees){
+    numero = String(donnees.numero_orange || "");
+    total = Number(donnees.total_commission) || 0;
+    document.getElementById("periode").textContent =
+      donnees.boutique + " · " + donnees.semaine.debut + " → " + donnees.semaine.fin;
+    document.getElementById("montantTotal").textContent = fcfa(total);
+    document.getElementById("sousTitre").textContent =
+      "Sur " + (donnees.total_quantite || 0) + " article(s) vendu(s) cette semaine";
+    document.getElementById("numeroAffiche").textContent = "+223 " + formaterNumero(numero);
+    document.getElementById("numeroBouton").textContent = formaterNumero(numero);
+    document.getElementById("numeroEtapes").textContent = formaterNumero(numero);
+    document.getElementById("montantEtapes").textContent = fcfa(total);
+    document.getElementById("rappelPaiement").innerHTML =
+      "⚠️ Merci d'envoyer <strong>exactement " + fcfa(total) + "</strong> au <strong>" +
+      formaterNumero(numero) + "</strong>, puis de revenir ici pour confirmer. " +
+      "Votre boutique reste visible pendant le versement.";
+
+    var lignes = document.getElementById("lignes");
+    lignes.innerHTML = "";
+    (donnees.jours || []).forEach(function(jour){
+      var ligne = document.createElement("tr");
+      ligne.className = "jour" + (jour.aujourdhui ? " aujourdhui" : "");
+      ligne.innerHTML =
+        "<td>" + jour.libelle + " " + jour.date +
+          (jour.aujourdhui ? ' <small style="color:#16a34a;font-weight:800;">· aujourd\'hui</small>' : "") + "</td>" +
+        '<td class="droite"><span class="nb">' + (jour.quantite || 0) + "</span></td>" +
+        '<td class="droite valeur">' + fcfa(jour.commission) + "</td>";
+      lignes.appendChild(ligne);
+    });
+
+    var totalLigne = document.createElement("tr");
+    totalLigne.className = "total";
+    totalLigne.innerHTML =
+      "<td>Total</td>" +
+      '<td class="droite">' + (donnees.total_quantite || 0) + "</td>" +
+      '<td class="droite">' + fcfa(donnees.total_commission) + "</td>";
+    lignes.appendChild(totalLigne);
+
+    document.getElementById("chargement").hidden = true;
+    document.getElementById("contenu").hidden = false;
+  }
+
+  function payerOrange(){
+    document.getElementById("guide").classList.add("ouvert");
+    document.getElementById("guide").scrollIntoView({ behavior:"smooth", block:"nearest" });
+    try{ window.location.href = "tel:%23144%23"; }catch(e){}
+    afficherToast("Ouverture d'Orange Money…");
+  }
+
+  function copierNumero(){
+    if(!numero) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(numero).then(function(){
+        afficherToast("📋 Numéro copié : " + formaterNumero(numero));
+      }).catch(function(){ afficherToast("Numéro : " + formaterNumero(numero)); });
+    } else {
+      afficherToast("Numéro : " + formaterNumero(numero));
+    }
+  }
+
+  window.payerOrange = payerOrange;
+  window.copierNumero = copierNumero;
+
+  if(!token){
+    afficherErreur("Ouvrez cette page depuis la notification Prime Service du samedi.");
+    return;
+  }
+
+  fetch(FONCTION, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: token })
+  })
+    .then(function(reponse){
+      return reponse.json().catch(function(){ return {}; }).then(function(donnees){
+        if(!reponse.ok || !donnees.success) throw new Error(donnees.error || "Page indisponible");
+        return donnees;
+      });
+    })
+    .then(dessiner)
+    .catch(function(erreur){
+      afficherErreur(erreur.message + ". Ouvrez la notification la plus récente.");
+    });
+})();
+</script>
+</body>
+</html>

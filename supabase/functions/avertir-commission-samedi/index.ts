@@ -38,6 +38,30 @@ function normaliserTelephone(value: unknown): string {
   return chiffres.replace(/^00223/, "").replace(/^223/, "").slice(-8);
 }
 
+/* Lien signé de la page commission : même clé et même charge utile que la
+   fonction commission-boutique (voir apres le calcul des ventes). */
+function base64url(octets: Uint8Array): string {
+  let binaire = "";
+  for (const octet of octets) binaire += String.fromCharCode(octet);
+  return btoa(binaire).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function lienCommission(nomCle: string, nomAffiche: string, telephone: string): Promise<string> {
+  const charge = JSON.stringify({ n: nomCle, a: nomAffiche, p: normaliserTelephone(telephone) });
+  const chargeB64 = base64url(new TextEncoder().encode(charge));
+  const cle = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(`commission-boutique:${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || ""}`),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = base64url(
+    new Uint8Array(await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(chargeB64))),
+  );
+  return `${chargeB64}.${signature}`;
+}
+
 async function requireAdmin(req: Request): Promise<Response | null> {
   const authorization = req.headers.get("authorization") || "";
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
@@ -93,7 +117,28 @@ Deno.serve(async (req: Request) => {
       return true;
     });
 
-    const payload = JSON.stringify({
+    // Nom de boutique par numéro : sert à fabriquer le lien personnel de la
+    // page « commission de la semaine » (achats jour par jour, total à verser,
+    // bouton Orange Money).
+    const { data: catalogue, error: erreurCatalogue } = await supabaseAdmin
+      .from("produits")
+      .select("nom_boutique, telephone_boutique, telephone")
+      .limit(2_000);
+    if (erreurCatalogue) {
+      console.error("[avertir-commission] catalogue indisponible", erreurCatalogue.message);
+    }
+    const boutiquesParNumero = new Map<string, { nomCle: string; nomAffiche: string }>();
+    for (const ligne of (catalogue || []) as Record<string, unknown>[]) {
+      const numero = normaliserTelephone(ligne.telephone_boutique || ligne.telephone);
+      const nomAffiche = text(ligne.nom_boutique, 160);
+      if (!numero || !nomAffiche || boutiquesParNumero.has(numero)) continue;
+      boutiquesParNumero.set(numero, {
+        nomCle: nomAffiche.toLocaleLowerCase("fr-FR").replace(/\s+/g, " "),
+        nomAffiche,
+      });
+    }
+
+    const construirePayload = (urlBoutique: string) => JSON.stringify({
       title: "💰 Prise de commission — Samedi",
       body: message,
       icon: NOTIFICATION_LOGO_URL,
@@ -102,12 +147,20 @@ Deno.serve(async (req: Request) => {
       tag: `prime-service-commission-samedi-${Date.now()}`,
       renotify: false,
       requireInteraction: false,
-      data: { url: SITE_ORIGIN, image: NOTIFICATION_LOGO_URL },
+      data: { url: urlBoutique, image: NOTIFICATION_LOGO_URL },
     });
 
     const essais = await Promise.all(selection.map(async (ligne) => {
       try {
-        await webpush.sendNotification(ligne.subscription, payload);
+        const numero = normaliserTelephone(ligne.telephone_boutique);
+        const boutique = boutiquesParNumero.get(numero);
+        const lien = boutique
+          ? await lienCommission(boutique.nomCle, boutique.nomAffiche, numero)
+          : "";
+        const urlBoutique = lien
+          ? `${SITE_ORIGIN}/commission-boutique.html?t=${encodeURIComponent(lien)}`
+          : SITE_ORIGIN;
+        await webpush.sendNotification(ligne.subscription, construirePayload(urlBoutique));
         return { ligne, ok: true as const, statut: null as number | null, raison: null as string | null };
       } catch (erreur) {
         const statut = (erreur as { statusCode?: number } | null)?.statusCode ?? null;

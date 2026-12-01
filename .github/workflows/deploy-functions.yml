@@ -108,3 +108,9 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: supabase functions deploy avertir-commission-samedi --remote="$SUPABASE_PROJECT_REF" --yes
+
+      - name: Déployer commission-boutique
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: supabase functions deploy commission-boutique --remote="$SUPABASE_PROJECT_REF" --yes --no-verify-jwt
