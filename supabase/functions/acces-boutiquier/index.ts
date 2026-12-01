@@ -591,7 +591,10 @@ Deno.serve(async (req: Request) => {
       const denied = await requireAdmin(req);
       if (denied) return denied;
       const nomCle = canonBoutique(body.nom_boutique);
-      if (!nomCle) return jsonResponse(req, { error: "Nom de boutique manquant" }, 400);
+      const telephoneIsole = text(body.telephone, 40);
+      if (!nomCle && !telephoneIsole) {
+        return jsonResponse(req, { error: "Nom de boutique ou numéro manquant" }, 400);
+      }
 
       const { data: tous, error: erreurLecture } = await supabaseAdmin
         .from("produits")
@@ -600,11 +603,21 @@ Deno.serve(async (req: Request) => {
       if (erreurLecture) return jsonResponse(req, { error: "Catalogue indisponible" }, 500);
       const lignes = (tous || [])
         .map((p) => p as unknown as Record<string, unknown>)
-        .filter((p) => canonBoutique(p.nom_boutique) === nomCle);
-      if (!lignes.length) return jsonResponse(req, { error: "Aucun article pour cette boutique" }, 404);
+        .filter((p) => nomCle && canonBoutique(p.nom_boutique) === nomCle);
+      // Un commerçant qui a renoncé au service n'a parfois plus AUCUN article :
+      // le numéro suffit alors pour effacer ses traces (abonnements, préférences,
+      // notifications, accès).
+      if (!lignes.length && !telephoneIsole) {
+        return jsonResponse(req, { error: "Aucun article pour cette boutique" }, 404);
+      }
 
       const idsArticles = lignes.map((p) => Number(p.id)).filter((id) => Number.isFinite(id));
       const numeros = new Set<string>();
+      if (telephoneIsole) {
+        numeros.add(telephoneIsole);
+        const normaliseIsole = normalizeMaliPhone(telephoneIsole);
+        if (normaliseIsole) numeros.add(normaliseIsole);
+      }
       for (const ligne of lignes) {
         const brut = text(ligne.telephone_boutique, 40) || text(ligne.telephone, 40);
         if (brut) numeros.add(brut);
@@ -647,9 +660,11 @@ Deno.serve(async (req: Request) => {
       await purger("suivis_notifications_boutiquiers", "telephone_boutique", listeNumeros);
 
       // 3) Accès boutique et blocage éventuel.
-      const { error: erreurAcces } = await supabaseAdmin.from("acces_boutiquiers").delete().eq("nom_cle", nomCle);
-      if (erreurAcces) console.error("[purge] acces_boutiquiers", erreurAcces.message);
-      await purger("boutiques_bloquees", "nom_boutique", [nomCle, text(body.nom_boutique, 160)]);
+      if (nomCle) {
+        const { error: erreurAcces } = await supabaseAdmin.from("acces_boutiquiers").delete().eq("nom_cle", nomCle);
+        if (erreurAcces) console.error("[purge] acces_boutiquiers", erreurAcces.message);
+        await purger("boutiques_bloquees", "nom_boutique", [nomCle, text(body.nom_boutique, 160)]);
+      }
 
       return jsonResponse(req, {
         success: true,
