@@ -45,8 +45,13 @@
     box-shadow:0 6px 18px rgba(234,88,12,.10);
   }
   .pilotage-titre{
+    display:flex;align-items:baseline;justify-content:space-between;gap:8px;
     font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;
     color:#9a3412;margin:0 0 8px;
+  }
+  .pilotage-maj{
+    font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;
+    color:#b45309;opacity:.8;white-space:nowrap;
   }
   .pilotage-grille{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .pilotage-tuile{
@@ -244,7 +249,10 @@
   <!-- Écran 3 : articles -->
   <section id="ecranArticles" class="masque">
     <section class="pilotage" id="bandeauPilotage" aria-label="Pilotage de la boutique">
-      <div class="pilotage-titre">📊 Pilotage de la boutique</div>
+      <div class="pilotage-titre">
+        <span>📊 Pilotage de la boutique</span>
+        <span class="pilotage-maj" id="pilotageMaj"></span>
+      </div>
       <div class="pilotage-grille">
         <div class="pilotage-tuile">
           <span class="pilotage-label">Commandes du jour</span>
@@ -698,9 +706,34 @@
 
   /* Quatre chiffres de pilotage, calculés côté serveur pour cette boutique
      uniquement (action pilotage-boutique) : commandes du jour, CA du jour,
-     commission de la semaine en cours et arriérés des semaines passées. */
-  function chargerPilotage(){
+     commission de la semaine en cours et arriérés des semaines passées.
+
+     `silencieux` = rafraîchissement d'arrière-plan : les chiffres déjà
+     affichés restent en place pendant l'appel, et un échec ne remplace pas
+     la note par un message d'erreur. */
+  var pilotageEnCours = false;
+
+  function ecranArticlesAffiche(){
+    var ecran = document.getElementById("ecranArticles");
+    return !!ecran && !ecran.classList.contains("masque");
+  }
+
+  function deuxChiffres(nombre){
+    return nombre < 10 ? "0" + nombre : String(nombre);
+  }
+
+  function noterHeurePilotage(){
+    var zone = document.getElementById("pilotageMaj");
+    if(!zone) return;
+    var maintenant = new Date();
+    zone.textContent = "actualisé à " + deuxChiffres(maintenant.getHours()) + ":" + deuxChiffres(maintenant.getMinutes());
+  }
+
+  function chargerPilotage(silencieux){
     if(!session || !session.code) return;
+    if(!ecranArticlesAffiche()) return;
+    if(pilotageEnCours) return;
+    pilotageEnCours = true;
     var note = document.getElementById("pilotageNote");
     appel({
       action:"pilotage-boutique",
@@ -713,6 +746,7 @@
         document.getElementById("pilotageCa").textContent = fcfa(resultat.ca_du_jour);
         document.getElementById("pilotageCommission").textContent = fcfa(resultat.commission_semaine);
         document.getElementById("pilotageReste").textContent = fcfa(resultat.reste_a_verser);
+        noterHeurePilotage();
         if(!note) return;
         if(resultat.suspendue){
           note.textContent = "🔒 Boutique suspendue pour commission impayée — la réactivation est automatique dès que le paiement est enregistré.";
@@ -723,8 +757,9 @@
         }
       })
       .catch(function(){
-        if(note) note.textContent = "Pilotage indisponible pour le moment — vos articles restent modifiables.";
-      });
+        if(!silencieux && note) note.textContent = "Pilotage indisponible pour le moment — vos articles restent modifiables.";
+      })
+      .then(function(){ pilotageEnCours = false; });
   }
 
   function chargerArticles(){
@@ -744,7 +779,7 @@
         dessiner();
         chargerJournal();
         chargerAppareils();
-        chargerPilotage();
+        chargerPilotage(true);
         statut("");
       })
       .catch(function(erreur){
@@ -1110,6 +1145,16 @@
   window.demanderCodeSecours = demanderCodeSecours;
   window.validerCodeSecours = validerCodeSecours;
   window.afficherEcranCode = afficherEcranCode;
+
+  /* Retour sur l'espace boutique : le téléphone revient au premier plan, ou la
+     page est restaurée depuis le cache du navigateur. Les chiffres sont
+     rafraîchis en silence (pas de clignotement, pas d'erreur affichée). */
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible") chargerPilotage(true);
+  });
+  window.addEventListener("pageshow", function(){
+    chargerPilotage(true);
+  });
 
   demarrer();
 })();
