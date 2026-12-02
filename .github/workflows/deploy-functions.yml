@@ -128,3 +128,11 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: supabase functions deploy relancer-commissions --remote="$SUPABASE_PROJECT_REF" --yes
+
+      # Diagnostic des notifications : réservé à l'administrateur, le jeton
+      # Google est vérifié dans la fonction elle-même.
+      - name: Déployer diagnostic-notifications
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: supabase functions deploy diagnostic-notifications --remote="$SUPABASE_PROJECT_REF" --yes

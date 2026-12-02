@@ -1354,6 +1354,29 @@ body.merci-client-verrouillee .btn-options{
 }
 .statut-pause.succes{ color:#c2410c; }
 .statut-pause.erreur{ color:#dc2626; }
+/* Diagnostic des notifications : une fiche par boutique. */
+.fiche-diagnostic{
+  border:1px solid var(--gris-bordure); border-radius:14px; padding:12px 14px;
+  margin-bottom:10px; background:var(--blanc);
+}
+.fiche-diagnostic.risque{ border-color:#fed7aa; background:linear-gradient(160deg,#fff7ed,#ffedd5); }
+.entete-diagnostic{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.nom-diagnostic{ font-weight:800; font-size:14px; color:#1e293b; }
+.tel-diagnostic{ font-size:12px; color:#64748b; margin-top:2px; }
+.pastille-appareils{
+  flex:0 0 auto; font-size:11px; font-weight:800; border-radius:999px; padding:4px 10px;
+  background:#f1f5f9; color:#475569; white-space:nowrap;
+}
+.pastille-appareils.ok{ background:#ffedd5; color:#9a3412; }
+.pastille-appareils.vide{ background:#fee2e2; color:#b91c1c; }
+.details-diagnostic{ margin:8px 0 0; font-size:12px; color:#475569; line-height:1.6; }
+.details-diagnostic strong{ color:#1e293b; }
+.btn-lien-activation{
+  margin-top:10px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;
+  border:1px solid #fdba74; background:#fff7ed; color:#c2410c;
+  border-radius:12px; padding:10px 14px; font-size:12.5px; font-weight:800; cursor:pointer;
+}
+.btn-lien-activation:hover{ background:#ffedd5; }
 .btn-reprendre{
   display:flex; align-items:center; justify-content:center; gap:8px;
   width:100%; padding:14px 16px; border:none; border-radius:14px; cursor:pointer;
@@ -2077,8 +2100,22 @@ window.addEventListener('orientationchange', function() {
         <button class="item-menu-admin" onclick="ouvrirNotifCommissionSamedi()">
           <span class="icone-item">💰</span> Prise de commission samedi (boutiquiers uniquement) <span class="fleche">›</span>
         </button>
+        <button class="item-menu-admin" onclick="ouvrirDiagnosticNotifications()">
+          <span class="icone-item">🩺</span> Diagnostic des notifications par boutique <span class="fleche">›</span>
+        </button>
 
         <button type="button" class="btn-retour-lien" onclick="fermerBlocNotifications()">Fermer</button>
+      </div>
+
+      <!-- ========== DIAGNOSTIC DES NOTIFICATIONS PAR BOUTIQUE ========== -->
+      <div id="diagnosticNotifications" class="panneau-admin" style="display:none;">
+        <h3 class="titre-panneau">🩺 Diagnostic des notifications</h3>
+        <p class="sous-titre-panneau">
+          Par boutique : appareils abonnés, dernier envoi reçu et lien d'activation à renvoyer.
+        </p>
+        <p id="statutDiagnosticNotifications" class="statut-envoi" style="min-height:14px;"></p>
+        <div id="listeDiagnosticNotifications" style="margin:10px 0;"></div>
+        <button type="button" class="btn-retour-lien" onclick="retourAdminPrecedent()">Retour</button>
       </div>
 
       <div class="bloc-pause-admin">
@@ -5863,6 +5900,125 @@ function ouvrirBlocNotifications(){
   afficherPanneauAdmin("blocNotifications");
   marquerCommandesLues();
 }
+/* =====================================================================
+   DIAGNOSTIC DES NOTIFICATIONS PAR BOUTIQUE
+   Les appareils abonnés ne sont pas lisibles avec la clé publique : tout
+   vient de la fonction serveur diagnostic-notifications, réservée à
+   l'administrateur connecté.
+   ===================================================================== */
+function ouvrirDiagnosticNotifications(){
+  afficherPanneauAdmin("diagnosticNotifications");
+  chargerDiagnosticNotifications();
+}
+
+function masquerNumeroBoutique(numero){
+  const chiffres = String(numero || "").replace(/\D/g, "");
+  if(chiffres.length !== 8) return chiffres || "numéro inconnu";
+  return chiffres.slice(0, 2) + " ** ** " + chiffres.slice(6);
+}
+
+/* « il y a 3 h » : lecture rapide d'un horodatage. */
+function depuisHorodatage(iso, maintenant){
+  const quand = Date.parse(String(iso || ""));
+  if(!Number.isFinite(quand)) return "jamais";
+  const reference = maintenant ? new Date(maintenant).getTime() : Date.now();
+  const minutes = Math.round(Math.max(0, reference - quand) / 60000);
+  if(minutes < 1) return "à l'instant";
+  if(minutes < 60) return "il y a " + minutes + " min";
+  const heures = Math.round(minutes / 60);
+  if(heures < 24) return "il y a " + heures + " h";
+  const jours = Math.round(heures / 24);
+  if(jours < 31) return "il y a " + jours + " j";
+  return "le " + new Date(quand).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+async function chargerDiagnosticNotifications(){
+  const conteneur = document.getElementById("listeDiagnosticNotifications");
+  const zone = document.getElementById("statutDiagnosticNotifications");
+  if(!conteneur) return;
+  conteneur.innerHTML = '<p style="color:#666;text-align:center;">⏳ Lecture des appareils abonnés...</p>';
+  if(zone){ zone.style.color = "#666"; zone.textContent = ""; }
+  try{
+    const tokenAdmin = await obtenirTokenAdmin();
+    const reponse = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/diagnostic-notifications`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${tokenAdmin}`,
+      },
+      body: "{}",
+    });
+    const resultat = await reponse.json().catch(() => ({}));
+    if(!reponse.ok) throw new Error(resultat.error || `Échec (HTTP ${reponse.status})`);
+    dessinerDiagnosticNotifications(resultat.boutiques || [], resultat.avertissements || []);
+  } catch(e){
+    conteneur.innerHTML = "";
+    if(zone){
+      zone.style.color = "#dc2626";
+      zone.textContent = "❌ " + (e?.message || "Diagnostic indisponible.");
+    }
+  }
+}
+
+function dessinerDiagnosticNotifications(boutiques, avertissements){
+  const conteneur = document.getElementById("listeDiagnosticNotifications");
+  const zone = document.getElementById("statutDiagnosticNotifications");
+  if(!conteneur) return;
+  const liste = Array.isArray(boutiques) ? boutiques : [];
+  if(zone){
+    if(avertissements && avertissements.length){
+      zone.style.color = "#b45309";
+      zone.textContent = "⚠️ " + avertissements.join(" · ");
+    } else {
+      zone.style.color = "#64748b";
+      zone.textContent = liste.length
+        ? liste.length + " boutique" + (liste.length > 1 ? "s" : "") + " suivie" + (liste.length > 1 ? "s" : "") + " · celles sans appareil sont en tête."
+        : "";
+    }
+  }
+  if(liste.length === 0){
+    conteneur.innerHTML = '<p style="color:#666;text-align:center;padding:16px 0;">Aucune notification enregistrée pour le moment.</p>';
+    return;
+  }
+  const maintenant = new Date();
+  conteneur.innerHTML = liste.map(b => {
+    const appareils = Number(b.appareils) || 0;
+    const lien = String(b.lien_activation || "");
+    return `
+      <div class="fiche-diagnostic ${appareils === 0 ? "risque" : ""}">
+        <div class="entete-diagnostic">
+          <div>
+            <div class="nom-diagnostic">🏪 ${echapperHtml(b.nom_boutique || "Boutique sans nom")}</div>
+            <div class="tel-diagnostic">📞 ${masquerNumeroBoutique(b.telephone)}</div>
+          </div>
+          <span class="pastille-appareils ${appareils === 0 ? "vide" : "ok"}">${appareils} appareil${appareils > 1 ? "s" : ""}</span>
+        </div>
+        <div class="details-diagnostic">
+          Dernier envoi : <strong>${b.dernier_envoi_le ? depuisHorodatage(b.dernier_envoi_le, maintenant) : "aucun"}</strong>${b.dernier_accuse_le ? " · accusé " + depuisHorodatage(b.dernier_accuse_le, maintenant) : ""}<br>
+          Dernier appareil : <strong>${b.dernier_appareil_le ? depuisHorodatage(b.dernier_appareil_le, maintenant) : "aucun abonné"}</strong><br>
+          Canal : <strong>${b.mode_notification === "email" ? "e-mail" : "notification"}</strong>${b.email_secours ? " · ✉️ " + echapperHtml(b.email_secours) : " · pas d'e-mail de secours"}
+        </div>
+        ${lien
+          ? `<button type="button" class="btn-lien-activation" onclick="copierLienActivation('${echapperPourOnclick(lien)}', this)">🔗 Renvoyer le lien d'activation</button>`
+          : `<p class="details-diagnostic" style="color:#94a3b8;">Aucun lien actif : il repart avec la prochaine commande de cette boutique.</p>`}
+      </div>`;
+  }).join("");
+}
+
+/* Le lien est copié, pas envoyé : aucun SMS payant n'est déclenché. Libre au
+   vendeur de le transmettre par WhatsApp ou de vive voix. */
+async function copierLienActivation(lien, bouton){
+  const texte = String(lien || "");
+  if(!texte) return;
+  try{
+    if(!(navigator.clipboard && window.isSecureContext)) throw new Error("presse-papiers indisponible");
+    await navigator.clipboard.writeText(texte);
+    if(bouton) bouton.textContent = "✅ Lien copié — transmettez-le à la boutique";
+  } catch(e){
+    window.prompt("Copiez le lien d'activation :", texte);
+  }
+}
+
 function fermerBlocNotifications(){
   retourAdminPrecedent();
 }
@@ -6026,6 +6182,31 @@ function dateCourteSemaine(cleSemaine){
   return texte.slice(8, 10) + "/" + texte.slice(5, 7);
 }
 
+/* Une semaine écoulée ne devient « en retard » qu'à partir de J+2 après sa
+   collecte du samedi, c'est-à-dire le lundi 00:00 UTC : le dimanche reste un
+   jour de grâce pour verser la commission. */
+function semaineDueEstEnRetard(cleSemaine, maintenant){
+  const debut = new Date(String(cleSemaine || "") + "T00:00:00.000Z");
+  if(isNaN(debut.getTime())) return false;
+  const samedi = new Date(debut.getTime() + 6 * 24 * 60 * 60 * 1000);
+  const seuil = new Date(samedi.getTime() + 2 * 24 * 60 * 60 * 1000);
+  const reference = maintenant ? new Date(maintenant) : new Date();
+  return reference.getTime() >= seuil.getTime();
+}
+
+/* Tri du panneau commissions : les retardataires en tête, puis les boutiques
+   suspendues, puis les montants les plus élevés. Trie le tableau reçu. */
+function trierLignesCommission(lignes){
+  const enRetard = (ligne) => (ligne && ligne.semainesDues && ligne.semainesDues.length > 0 ? 1 : 0);
+  lignes.sort((a, b) =>
+    enRetard(b) - enRetard(a) ||
+    Number(!!b.blocage) - Number(!!a.blocage) ||
+    b.attendu - a.attendu ||
+    a.affiche.localeCompare(b.affiche, "fr")
+  );
+  return lignes;
+}
+
 /* Ouvre directement une semaine passée depuis un badge « En retard ». */
 function ouvrirSemaineCommission(cleSemaine){
   const date = new Date(String(cleSemaine) + "T00:00:00.000Z");
@@ -6172,6 +6353,9 @@ async function dessinerCommissionsSemaine(){
       entree.parSemaine.forEach((montant, cleSemaine) => {
         if(cleSemaine >= semaine || montant <= 0) return;
         if(paiementsParCleSemaine.has(cle + "|" + cleSemaine)) return;
+        // J+2 après la collecte du samedi : tant que le délai de grâce court,
+        // la semaine n'est pas encore comptée comme un retard.
+        if(!semaineDueEstEnRetard(cleSemaine)) return;
         dues.push({ cleSemaine, montant });
       });
       return dues.sort((a, b) => a.cleSemaine.localeCompare(b.cleSemaine));
@@ -6210,7 +6394,7 @@ async function dessinerCommissionsSemaine(){
       });
     });
 
-    lignes.sort((a, b) => b.attendu - a.attendu || a.affiche.localeCompare(b.affiche, "fr"));
+    trierLignesCommission(lignes);
 
     const totalAttendu = lignes.reduce((somme, ligne) => somme + ligne.attendu, 0);
     const totalRecu = lignes
