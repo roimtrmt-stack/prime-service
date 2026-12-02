@@ -38,6 +38,31 @@
     background:#fff7ed;color:var(--vert-fonce);border:1px solid #fed7aa;
     border-radius:12px;padding:8px 12px;font-weight:800;font-size:13px;
   }
+  /* Bandeau de pilotage : uniquement dans l'espace boutique. */
+  .pilotage{
+    background:linear-gradient(135deg,#fff7ed,#ffedd5 65%,#fed7aa);
+    border:1px solid #fed7aa;border-radius:16px;padding:12px 12px 10px;margin-bottom:14px;
+    box-shadow:0 6px 18px rgba(234,88,12,.10);
+  }
+  .pilotage-titre{
+    font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;
+    color:#9a3412;margin:0 0 8px;
+  }
+  .pilotage-grille{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pilotage-tuile{
+    background:#fff;border:1px solid #fff;border-radius:12px;padding:9px 10px;
+    display:flex;flex-direction:column;gap:2px;min-width:0;
+  }
+  .pilotage-label{
+    font-size:10px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#94a3b8;
+  }
+  .pilotage-valeur{font-size:16px;font-weight:800;color:#0f172a;line-height:1.15;overflow-wrap:anywhere}
+  .pilotage-tuile.accent{border-color:#fb923c}
+  .pilotage-tuile.accent .pilotage-valeur{color:#c2410c}
+  .pilotage-tuile.retard{background:#fffbeb;border-color:#fcd34d}
+  .pilotage-tuile.retard .pilotage-valeur{color:#b45309}
+  .pilotage-note{font-size:11.5px;color:#9a3412;margin:8px 0 0;line-height:1.45}
+  @media (min-width:560px){ .pilotage-grille{grid-template-columns:repeat(4,1fr)} }
   .tel{font-size:13px;color:var(--gris)}
   .note{font-size:12px;color:var(--gris);margin:10px 0 0;line-height:1.55}
   .article{
@@ -218,6 +243,29 @@
 
   <!-- Écran 3 : articles -->
   <section id="ecranArticles" class="masque">
+    <section class="pilotage" id="bandeauPilotage" aria-label="Pilotage de la boutique">
+      <div class="pilotage-titre">📊 Pilotage de la boutique</div>
+      <div class="pilotage-grille">
+        <div class="pilotage-tuile">
+          <span class="pilotage-label">Commandes du jour</span>
+          <span class="pilotage-valeur" id="pilotageCommandes">—</span>
+        </div>
+        <div class="pilotage-tuile">
+          <span class="pilotage-label">CA du jour</span>
+          <span class="pilotage-valeur" id="pilotageCa">—</span>
+        </div>
+        <div class="pilotage-tuile accent">
+          <span class="pilotage-label">Commission due</span>
+          <span class="pilotage-valeur" id="pilotageCommission">—</span>
+        </div>
+        <div class="pilotage-tuile retard">
+          <span class="pilotage-label">Reste à verser</span>
+          <span class="pilotage-valeur" id="pilotageReste">—</span>
+        </div>
+      </div>
+      <p class="pilotage-note" id="pilotageNote"></p>
+    </section>
+
     <div class="carte">
       <div class="resume">
         <span class="compteur" id="compteurArticles">0 article</span>
@@ -645,6 +693,38 @@
     document.getElementById("enteteBoutique").textContent = session.nom_affiche;
     document.getElementById("telMasque").textContent = session.telephone_masque || "—";
     chargerArticles();
+    chargerPilotage();
+  }
+
+  /* Quatre chiffres de pilotage, calculés côté serveur pour cette boutique
+     uniquement (action pilotage-boutique) : commandes du jour, CA du jour,
+     commission de la semaine en cours et arriérés des semaines passées. */
+  function chargerPilotage(){
+    if(!session || !session.code) return;
+    var note = document.getElementById("pilotageNote");
+    appel({
+      action:"pilotage-boutique",
+      nom_boutique: session.nom_affiche,
+      telephone: session.telephone,
+      code: session.code
+    })
+      .then(function(resultat){
+        document.getElementById("pilotageCommandes").textContent = String(Number(resultat.commandes_du_jour) || 0);
+        document.getElementById("pilotageCa").textContent = fcfa(resultat.ca_du_jour);
+        document.getElementById("pilotageCommission").textContent = fcfa(resultat.commission_semaine);
+        document.getElementById("pilotageReste").textContent = fcfa(resultat.reste_a_verser);
+        if(!note) return;
+        if(resultat.suspendue){
+          note.textContent = "🔒 Boutique suspendue pour commission impayée — la réactivation est automatique dès que le paiement est enregistré.";
+        } else if((Number(resultat.reste_a_verser) || 0) > 0){
+          note.textContent = "⏳ Une commission d'une semaine passée reste à verser. Réglez-la par Orange Money pour éviter la suspension.";
+        } else {
+          note.textContent = "Commission due = semaine en cours, collecte du samedi.";
+        }
+      })
+      .catch(function(){
+        if(note) note.textContent = "Pilotage indisponible pour le moment — vos articles restent modifiables.";
+      });
   }
 
   function chargerArticles(){
@@ -664,6 +744,7 @@
         dessiner();
         chargerJournal();
         chargerAppareils();
+        chargerPilotage();
         statut("");
       })
       .catch(function(erreur){

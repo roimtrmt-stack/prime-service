@@ -969,6 +969,97 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    /* -------------------- 2 bis. PILOTAGE DE LA BOUTIQUE --------------------
+       Quatre chiffres affichés en tête de l'espace boutique : commandes du
+       jour, chiffre d'affaires du jour, commission de la semaine en cours et
+       arriérés des semaines passées. Tout est recalculé depuis les vraies
+       commandes, avec la même clé boutique que les commissions. */
+    if (action === "pilotage-boutique") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
+        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
+      }
+
+      const maintenant = new Date();
+      const debutJour = new Date(Date.UTC(
+        maintenant.getUTCFullYear(),
+        maintenant.getUTCMonth(),
+        maintenant.getUTCDate(),
+      ));
+      const debutSemaine = new Date(debutJour.getTime() - debutJour.getUTCDay() * 86_400_000);
+      const semaineCle = debutSemaine.toISOString().slice(0, 10);
+      const depuis = new Date(maintenant.getTime() - 8 * 7 * 86_400_000);
+
+      const { data: commandes, error: erreurCommandes } = await supabaseAdmin
+        .from("commandes")
+        .select("id, created_at, articles")
+        .gte("created_at", depuis.toISOString())
+        .order("created_at", { ascending: false })
+        .limit(2_000);
+      if (erreurCommandes) return jsonResponse(req, { error: "Commandes indisponibles" }, 500);
+
+      let commandesJour = 0;
+      let caJour = 0;
+      const parSemaine = new Map<string, number>();
+      for (const commande of (commandes || []) as Record<string, unknown>[]) {
+        const quand = new Date(String(commande.created_at));
+        if (isNaN(quand.getTime())) continue;
+        const jourSemaine = new Date(Date.UTC(
+          quand.getUTCFullYear(),
+          quand.getUTCMonth(),
+          quand.getUTCDate() - quand.getUTCDay(),
+        )).toISOString().slice(0, 10);
+        const articles = Array.isArray(commande.articles) ? commande.articles as Record<string, unknown>[] : [];
+        let caCommande = 0;
+        let commissionCommande = 0;
+        for (const article of articles) {
+          if (canonBoutique(article?.nom_boutique) !== auth.nomCle) continue;
+          const quantite = Math.max(1, Math.min(99, Number(article?.quantite) || 1));
+          caCommande += (Number(article?.prix) || 0) * quantite;
+          commissionCommande += Math.max(0, Math.round(Number(article?.commission) || 0)) * quantite;
+        }
+        if (caCommande <= 0) continue;
+        parSemaine.set(jourSemaine, (parSemaine.get(jourSemaine) || 0) + commissionCommande);
+        if (quand.getTime() >= debutJour.getTime()) {
+          commandesJour += 1;
+          caJour += caCommande;
+        }
+      }
+
+      const { data: paiements } = await supabaseAdmin
+        .from("commissions_semaine_payees")
+        .select("semaine")
+        .eq("nom_cle", auth.nomCle)
+        .limit(500);
+      const payees = new Set(
+        (paiements || []).map((ligne) => String((ligne as { semaine?: string }).semaine).slice(0, 10)),
+      );
+
+      let reste = 0;
+      for (const [cle, montant] of parSemaine.entries()) {
+        if (cle >= semaineCle || montant <= 0) continue;
+        if (payees.has(cle)) continue;
+        reste += montant;
+      }
+
+      const { data: blocage, error: erreurBlocage } = await supabaseAdmin
+        .from("boutiques_bloquees")
+        .select("nom_boutique")
+        .eq("nom_boutique", auth.nomCle)
+        .maybeSingle();
+
+      return jsonResponse(req, {
+        success: true,
+        semaine: semaineCle,
+        commandes_du_jour: commandesJour,
+        ca_du_jour: Math.round(caJour),
+        commission_semaine: parSemaine.get(semaineCle) || 0,
+        reste_a_verser: reste,
+        suspendue: !erreurBlocage && !!blocage,
+      });
+    }
+
     /* -------------------- 3. MODIFIER UN ARTICLE (nom et/ou prix) -------------------- */
     if (action === "modifier-produit") {
       if (numeroBoutiqueVerrouille(body)) {
