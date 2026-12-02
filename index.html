@@ -634,6 +634,11 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   padding:10px 12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;
   margin-bottom:10px;
 }
+.commission-semaine-ligne .infos-commission-semaine{ flex:1 1 200px; min-width:0; }
+.commission-semaine-ligne .actions-ligne-commission{
+  display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+  margin-left:auto; justify-content:flex-end;
+}
 .etat-commission{
   display:inline-block; font-size:11px; font-weight:800; border-radius:999px;
   padding:3px 9px; margin-top:6px;
@@ -648,6 +653,25 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   padding:8px 12px; border-radius:8px; border:1px solid var(--gris-bordure); background:#f1f5f9;
   color:#111827; font-size:12px; font-weight:600; cursor:pointer;
 }
+.btn-prevenir-commission{
+  padding:8px 12px; border-radius:999px; border:1px solid #fed7aa; background:#fff7ed;
+  color:#c2410c; font-size:12px; font-weight:800; cursor:pointer;
+}
+.btn-prevenir-commission:hover{ background:#ffedd5; }
+.btn-prevenir-commission:disabled{ opacity:.55; cursor:default; }
+.actions-commission-semaine{
+  display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:4px;
+}
+.btn-prevenir-tous{
+  padding:11px 16px; border-radius:999px; border:1px solid #9a3412; cursor:pointer;
+  background:linear-gradient(135deg, #fb923c, #ea580c); color:#fff;
+  font-size:13px; font-weight:800; box-shadow:0 6px 16px rgba(234,88,12,.25);
+}
+.btn-lien-commission{
+  padding:11px 16px; border-radius:999px; border:1px solid var(--gris-bordure);
+  background:#fff; color:#334155; font-size:13px; font-weight:700; cursor:pointer;
+}
+.btn-lien-commission:hover{ background:#f8fafc; }
 .graphique-croissance{
   background:#fff; border:1px solid var(--gris-bordure); border-radius:12px;
   padding:10px 8px 4px; margin-top:10px;
@@ -1120,10 +1144,10 @@ body.merci-client-verrouillee .btn-options{
   align-items:center;
   gap:14px;
   width:100%;
-  background:none;
+  background:var(--blanc);
   border:none;
   border-bottom:1px solid var(--gris-bordure);
-  padding:16px 18px;
+  padding:14px 18px;
   font-size:15px;
   font-weight:600;
   color:var(--noir);
@@ -1132,17 +1156,51 @@ body.merci-client-verrouillee .btn-options{
   transition:background .15s ease, padding-left .15s ease;
 }
 .item-menu-admin:last-child{ border-bottom:none; }
-.item-menu-admin:hover{ background:#f8fafc; padding-left:22px; }
+.item-menu-admin:hover,
+.item-menu-admin:focus-visible{ background:#f8fafc; padding-left:22px; }
 .item-menu-admin .icone-item{
-  font-size:18px;
+  font-size:20px;
   flex:0 0 auto;
-  width:38px;
-  height:38px;
+  width:44px;
+  height:44px;
   display:flex;
   align-items:center;
   justify-content:center;
-  border-radius:11px;
-  background:linear-gradient(135deg, #eef2ff, #e0e7ff);
+  border-radius:14px;
+  background:linear-gradient(135deg, #eef2ff, #c7d2fe);
+  box-shadow:0 6px 14px rgba(79,70,229,.18);
+}
+.item-menu-admin .texte-item{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+}
+.item-menu-admin .titre-item{ font-size:15px; font-weight:800; color:#1e293b; }
+.item-menu-admin .sous-item{ font-size:12px; font-weight:600; color:#94a3b8; }
+.item-menu-admin .fleche-ronde{
+  margin-left:auto;
+  flex:0 0 auto;
+  width:28px;
+  height:28px;
+  border-radius:999px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#fff;
+  color:#64748b;
+  font-size:16px;
+  font-weight:800;
+  border:1px solid var(--gris-bordure);
+  box-shadow:0 2px 8px rgba(15,23,42,.10);
+}
+.item-menu-admin.notif .icone-item{
+  background:linear-gradient(135deg, #ffedd5, #fdba74);
+  box-shadow:0 6px 14px rgba(234,88,12,.22);
+}
+.item-menu-admin.historique .icone-item{
+  background:linear-gradient(135deg, #ccfbf1, #5eead4);
+  box-shadow:0 6px 14px rgba(13,148,136,.20);
 }
 .item-menu-admin .fleche{ margin-left:auto; color:#c7ccd4; font-size:18px; }
 
@@ -1887,15 +1945,29 @@ window.addEventListener('orientationchange', function() {
 
       <div class="menu-admin">
         <button class="item-menu-admin" onclick="ouvrirGestionArticles()">
-          <span class="icone-item">📋</span> Gérer / Supprimer mes articles <span class="fleche">›</span>
+          <span class="icone-item" aria-hidden="true">📋</span>
+          <span class="texte-item">
+            <span class="titre-item">Gérer / Supprimer mes articles</span>
+            <span class="sous-item">Modifier, masquer ou retirer un article publié</span>
+          </span>
+          <span class="fleche-ronde" aria-hidden="true">›</span>
         </button>
-      <button class="item-menu-admin" onclick="ouvrirBlocNotifications()" style="position:relative;">
-          <span class="icone-item">🔔</span> Notifications &amp; messages
-          <span id="pastilleNouvellesCommandes" style="display:none;position:absolute;top:10px;right:44px;background:#ea580c;color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;align-items:center;justify-content:center;padding:0 6px;">0</span>
-          <span class="fleche">›</span>
+        <button class="item-menu-admin notif" onclick="ouvrirBlocNotifications()" style="position:relative;">
+          <span class="icone-item" aria-hidden="true">🔔</span>
+          <span class="texte-item">
+            <span class="titre-item">Notifications &amp; messages</span>
+            <span class="sous-item">Prévenir les clients et les boutiquiers</span>
+          </span>
+          <span id="pastilleNouvellesCommandes" style="display:none;position:absolute;top:12px;right:62px;background:#ea580c;color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;align-items:center;justify-content:center;padding:0 6px;">0</span>
+          <span class="fleche-ronde" aria-hidden="true">›</span>
         </button>
-        <button class="item-menu-admin" onclick="ouvrirHistoriqueAchats()">
-          <span class="icone-item">📋</span> Historique des achats <span class="fleche">›</span>
+        <button class="item-menu-admin historique" onclick="ouvrirHistoriqueAchats()">
+          <span class="icone-item" aria-hidden="true">📋</span>
+          <span class="texte-item">
+            <span class="titre-item">Historique des achats</span>
+            <span class="sous-item">Toutes les commandes passées sur le site</span>
+          </span>
+          <span class="fleche-ronde" aria-hidden="true">›</span>
         </button>
         <button type="button" class="carte-commission-semaine" onclick="ouvrirCommissionsSemaine()">
           <span class="badge-commission" aria-hidden="true">💰</span>
@@ -5906,6 +5978,7 @@ async function dessinerCommissionsSemaine(){
         <div class="tuile"><span class="label-tuile">Reste</span><span class="valeur">${Math.max(0, totalAttendu - totalRecu).toLocaleString("fr-FR")} F</span></div>`;
     }
 
+    const restantes = lignes.filter(ligne => !ligne.paiement);
     if(lignes.length === 0){
       conteneur.innerHTML = '<p style="color:#666;text-align:center;padding:18px 0;">Aucune commission cette semaine pour le moment : aucune commande n\'a encore généré de commission.</p>';
     } else {
@@ -5919,7 +5992,7 @@ async function dessinerCommissionsSemaine(){
           : 0;
         return `
           <div data-nom="${echapperHtml(ligne.affiche)}" class="commission-semaine-ligne">
-            <div style="flex:1;min-width:0;">
+            <div class="infos-commission-semaine">
               <div style="font-weight:700;font-size:14px;color:#1e293b;">🏪 ${echapperHtml(ligne.affiche)}</div>
               <div style="font-size:12px;color:#64748b;margin-top:2px;">
                 ${ligne.commandes} commande${ligne.commandes > 1 ? "s" : ""} · ${ligne.articles} article${ligne.articles > 1 ? "s" : ""}
@@ -5935,11 +6008,18 @@ async function dessinerCommissionsSemaine(){
                 ? `<div style="font-size:11px;color:#b45309;margin-top:4px;">Montant enregistré au paiement : ${montantPaye.toLocaleString("fr-FR")} FCFA</div>`
                 : ""}
             </div>
-            ${verse
-              ? `<button type="button" class="btn-annuler-paye" onclick="annulerCommissionSemainePayee(${cleJs})">↩️ Annuler</button>`
-              : `<button type="button" class="btn-marquer-paye" onclick="marquerCommissionSemainePayee(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${String(ligne.commandes)}, ${telJs})">✅ Marquer payé</button>`}
+            <div class="actions-ligne-commission">
+              ${verse
+                ? `<button type="button" class="btn-annuler-paye" onclick="annulerCommissionSemainePayee(${cleJs})">↩️ Annuler</button>`
+                : `<button type="button" class="btn-prevenir-commission" data-cle="${echapperHtml(ligne.cle)}" data-nom="${echapperHtml(ligne.affiche)}" data-montant="${String(ligne.attendu)}" data-telephone="${echapperHtml(ligne.telephone)}" onclick="envoyerRappelCommissionSemaine(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${telJs})">🔔 Prévenir</button>
+                   <button type="button" class="btn-marquer-paye" onclick="marquerCommissionSemainePayee(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${String(ligne.commandes)}, ${telJs})">✅ Marquer payé</button>`}
+            </div>
           </div>`;
-      }).join("");
+      }).join("") +
+        `<div class="actions-commission-semaine">
+          ${restantes.length > 0 ? `<button type="button" class="btn-prevenir-tous" onclick="envoyerRappelsCommissionsSemaine()">🔔 Envoyer les rappels (${restantes.length})</button>` : ""}
+          <button type="button" class="btn-lien-commission" onclick="ouvrirEnvoiNotification()">📣 Envoyer une notification à tous</button>
+        </div>`;
     }
 
     filtrerCommissionsSemaine();
@@ -6018,6 +6098,86 @@ async function annulerCommissionSemainePayee(cle){
   } catch(e){
     console.error("Annulation paiement impossible ", e);
     if(statut){ statut.style.color = "#dc2626"; statut.textContent = "❌ " + (e?.message || "Annulation impossible."); }
+  }
+}
+
+/* Prévenir une boutique depuis « Commissions de la semaine » : même canal que
+   les rappels de commission (notification du navigateur du boutiquier, SMS
+   Orange en repli), avec le montant de la semaine. */
+function messageRappelCommissionSemaine(affiche, montantDue){
+  return `Bonjour ${affiche},\n\n` +
+    `Votre commission Prime Service pour la semaine en cours est de ${Math.max(0, Math.round(Number(montantDue) || 0)).toLocaleString("fr-FR")} FCFA.\n\n` +
+    `La collecte se fait le samedi, par Orange Money au ${CONFIG.NUMERO_PAIEMENT}.\n\n` +
+    `Merci de votre collaboration.`;
+}
+
+function texteRetourRappelCommission(resultat, affiche){
+  const envoyes = typeof resultat?.envoyes === "number" ? resultat.envoyes : 0;
+  if(envoyes > 0) return `✅ Rappel envoyé à ${affiche}.`;
+  const details = Array.isArray(resultat?.echecs_detail) ? resultat.echecs_detail : [];
+  const raison = details
+    .map(d => d?.raison ? echapperHtml(String(d.raison)).slice(0, 120) : (d?.statut ? "HTTP " + d.statut : "erreur inconnue"))
+    .join(" / ");
+  return `⚠️ Rappel non délivré à ${affiche}${raison ? " — " + raison : " — aucun navigateur connecté : le boutiquier doit activer les relances depuis le lien reçu par SMS."}`;
+}
+
+async function envoyerRappelCommissionSemaine(cle, affiche, montantDue, telephone, sansStatut){
+  const statut = document.getElementById("statutCommissionSemaine");
+  if(statut && !sansStatut){ statut.style.color = "#666"; statut.textContent = `⏳ Envoi du rappel à ${affiche}...`; }
+  try{
+    const tokenAdmin = await obtenirTokenAdmin();
+    const reponse = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/avertir-commission-samedi`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${tokenAdmin}`,
+      },
+      body: JSON.stringify({
+        message: messageRappelCommissionSemaine(affiche, montantDue),
+        telephone_boutique: telephone || null,
+      }),
+    });
+    const resultat = await reponse.json().catch(() => ({}));
+    if(!reponse.ok) throw new Error(resultat.error || `Échec de l'envoi (HTTP ${reponse.status})`);
+    if(statut && !sansStatut){ statut.style.color = "#ea580c"; statut.textContent = texteRetourRappelCommission(resultat, affiche); }
+    return true;
+  } catch(e){
+    console.error("Rappel commission de la semaine impossible ", e);
+    if(statut && !sansStatut){ statut.style.color = "#dc2626"; statut.textContent = "❌ " + (e?.message || "Envoi impossible. Réessayez."); }
+    return false;
+  }
+}
+
+async function envoyerRappelsCommissionsSemaine(){
+  const statut = document.getElementById("statutCommissionSemaine");
+  const boutons = Array.from(document.querySelectorAll("#listeCommissionsSemaine .btn-prevenir-commission"));
+  const cibles = boutons.filter(bouton => {
+    const ligne = bouton.closest(".commission-semaine-ligne");
+    return !ligne || ligne.style.display !== "none";
+  });
+  if(cibles.length === 0){
+    if(statut){ statut.style.color = "#666"; statut.textContent = "Aucun rappel à envoyer pour le moment."; }
+    return;
+  }
+  if(statut){ statut.style.color = "#666"; statut.textContent = `⏳ Envoi de ${cibles.length} rappel(s)...`; }
+  let reussis = 0;
+  for(const bouton of cibles){
+    bouton.disabled = true;
+    const ok = await envoyerRappelCommissionSemaine(
+      bouton.getAttribute("data-cle") || "",
+      bouton.getAttribute("data-nom") || "",
+      Number(bouton.getAttribute("data-montant")) || 0,
+      bouton.getAttribute("data-telephone") || "",
+      true
+    );
+    if(ok) reussis++;
+    await new Promise(resoudre => setTimeout(resoudre, 350));
+  }
+  if(statut){
+    statut.style.color = reussis > 0 ? "#ea580c" : "#dc2626";
+    statut.textContent = reussis > 0
+      ? `✅ ${reussis} rappel(s) envoyé(s) sur ${cibles.length}.`
+      : "❌ Aucun rappel n'a pu être envoyé. Vérifiez que les boutiquiers ont activé les relances.";
   }
 }
 
