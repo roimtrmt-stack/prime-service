@@ -1765,7 +1765,7 @@ window.addEventListener('orientationchange', function() {
 <div id="bandeauAdminActif" style="display:none;position:sticky;top:0;z-index:58;background:#1e3a5f;color:#ffffff;padding:8px 14px;box-shadow:0 2px 10px rgba(15,23,42,0.25);">
   <div style="max-width:1000px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px;">
     <span style="font-weight:700;">🧑‍💼 Mode administrateur</span>
-    <button type="button" onclick="ouvrirEspaceAdmin()" style="background:#f59e0b;color:#111827;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:12px;cursor:pointer;">🏪 Espace vendeur</button>
+    <button type="button" onclick="ouvrirEspaceAdmin()" style="background:#f59e0b;color:#111827;border:none;border-radius:8px;padding:7px 14px;font-weight:700;font-size:12px;cursor:pointer;">🏪 Espace admin</button>
   </div>
 </div>
 
@@ -2032,7 +2032,7 @@ window.addEventListener('orientationchange', function() {
 
   <!-- ===================== ESPACE VENDEUR (reservé, connexion Supabase) ===================== -->
   <section id="vue-admin" class="vue" style="display:none;">
-    <div class="banniere-espace-vendeur">🏪 Espace vendeur</div>
+    <div class="banniere-espace-vendeur">🏪 Espace admin</div>
 
     <div id="messageRestriction" class="carte-restriction">
       <div class="icone-restriction">🔒</div>
@@ -2363,7 +2363,7 @@ window.addEventListener('orientationchange', function() {
     <hr style="border:none;border-top:1px solid var(--gris-bordure);margin:20px 0;">
     <p style="font-weight:700;margin-bottom:10px;">🏪 Vous êtes boutiquier ?</p>
     <button class="btn-devenir-boutiquier" style="display:block;width:100%;box-sizing:border-box;font-size:16px;padding:14px;" onclick="window.location.href='inscription.html'">📸 Publier mes articles quand même</button>
-    <button class="lien-admin-pause" onclick="ouvrirEspaceAdminDepuisPause()">Accès vendeur</button>
+    <button class="lien-admin-pause" onclick="ouvrirEspaceAdminDepuisPause()">Accès admin</button>
   </div>
 </div>
 
@@ -4835,7 +4835,7 @@ async function publierArticle(event){
   if(await boutiqueTemporairementBloquee(cleBoutiqueCanonique(nomBoutique))){
     const statutPublication = document.getElementById("statutPublication");
     statutPublication.style.color = "#dc2626";
-    statutPublication.textContent = "⛔ Boutique bloquée : réautorisez-la d'abord depuis l'espace vendeur avant de publier un article.";
+    statutPublication.textContent = "⛔ Boutique bloquée : réautorisez-la d'abord depuis l'espace admin avant de publier un article.";
     return false;
   }
   const telephone = document.getElementById("telephoneArticleAdmin").value.trim();
