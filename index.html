@@ -672,13 +672,38 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   background:#fff; color:#334155; font-size:13px; font-weight:700; cursor:pointer;
 }
 .btn-lien-commission:hover{ background:#f8fafc; }
+.croissance-kpis{ display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 12px; }
+.croissance-kpi{
+  flex:1 1 104px; min-width:100px; background:#fff; border:1px solid var(--gris-bordure);
+  border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:3px;
+}
+.croissance-kpi.mise-en-avant{
+  background:linear-gradient(135deg, #fff7ed, #ffedd5); border-color:#fed7aa;
+}
+.croissance-kpi .kpi-label{
+  font-size:10px; font-weight:800; letter-spacing:.4px; text-transform:uppercase; color:#64748b;
+}
+.croissance-kpi .kpi-valeur{ font-size:20px; font-weight:800; line-height:1.1; color:#0f172a; }
+.croissance-kpi.mise-en-avant .kpi-valeur{ color:#c2410c; }
+.croissance-kpi .kpi-note{ font-size:11px; font-weight:600; color:#94a3b8; }
+.kpi-chip{
+  align-self:flex-start; margin-top:2px; padding:2px 9px; border-radius:999px;
+  font-size:11px; font-weight:800;
+}
+.kpi-chip.hausse{ background:#dcfce7; color:#15803d; }
+.kpi-chip.baisse{ background:#fee2e2; color:#b91c1c; }
+.kpi-chip.stable{ background:#f1f5f9; color:#475569; }
 .graphique-croissance{
-  background:#fff; border:1px solid var(--gris-bordure); border-radius:12px;
-  padding:10px 8px 4px; margin-top:10px;
+  background:#fff; border:1px solid var(--gris-bordure); border-radius:16px;
+  padding:12px 10px 6px; margin-top:10px;
+  box-shadow:0 6px 22px rgba(15,23,42,.05);
 }
 .graphique-croissance svg{ width:100%; height:auto; display:block; }
-.graphique-legende{ display:flex; gap:14px; flex-wrap:wrap; font-size:11px; color:#64748b; margin:0 0 6px; padding:0 4px; }
-.graphique-legende .pastille{ display:inline-block; width:9px; height:9px; border-radius:999px; background:#ea580c; margin-right:5px; }
+.graphique-legende{
+  display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;
+  font-size:11.5px; font-weight:600; color:#64748b; margin:0 0 6px; padding:2px 4px 0;
+}
+.graphique-legende .pastille{ display:inline-block; width:9px; height:9px; border-radius:999px; background:#ea580c; margin-right:6px; }
 
 /* ===================== ESPACE VENDEUR ===================== */
 .cadre-photo{
@@ -6205,42 +6230,72 @@ function semainesCroissance(commandes){
   return paquets;
 }
 
+function cheminCourbeCroissance(points, haut, bas){
+  if(points.length === 0) return "";
+  const borner = (y) => Math.max(haut - 14, Math.min(bas, y));
+  let trace = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for(let i = 0; i < points.length - 1; i++){
+    const p0 = points[i - 1] || points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] || p2;
+    const tension = 0.16;
+    const c1x = p1.x + (p2.x - p0.x) * tension;
+    const c1y = borner(p1.y + (p2.y - p0.y) * tension);
+    const c2x = p2.x - (p3.x - p1.x) * tension;
+    const c2y = borner(p2.y - (p3.y - p1.y) * tension);
+    trace += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return trace;
+}
+
 function svgCroissance(semaines){
-  const largeur = 340, hauteur = 170;
-  const margeGauche = 30, margeDroite = 10, margeHaut = 20, margeBas = 26;
+  const largeur = 400, hauteur = 200;
+  const margeGauche = 28, margeDroite = 14, margeHaut = 26, margeBas = 30;
   const zoneLargeur = largeur - margeGauche - margeDroite;
   const zoneHauteur = hauteur - margeHaut - margeBas;
-  const maximum = Math.max(1, ...semaines.map(semaine => semaine.commandes));
+  const base = margeHaut + zoneHauteur;
+  const maximumBrut = Math.max(1, ...semaines.map(semaine => semaine.commandes));
+  const maximum = maximumBrut <= 4 ? maximumBrut : Math.ceil(maximumBrut / 5) * 5;
   const pas = semaines.length > 1 ? zoneLargeur / (semaines.length - 1) : 0;
   const points = semaines.map((semaine, position) => ({
     ...semaine,
     x: margeGauche + position * pas,
-    y: margeHaut + zoneHauteur - (semaine.commandes / maximum) * zoneHauteur,
+    y: base - (semaine.commandes / maximum) * zoneHauteur,
   }));
-  const ligne = points.map(point => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
-  const aire = `M ${points[0].x.toFixed(1)} ${(margeHaut + zoneHauteur).toFixed(1)} L ` +
-    points.map(point => `${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" L ") +
-    ` L ${points[points.length - 1].x.toFixed(1)} ${(margeHaut + zoneHauteur).toFixed(1)} Z`;
+  const ligne = cheminCourbeCroissance(points, margeHaut, base);
+  const dernier = points[points.length - 1];
+  const aire = `${ligne} L ${dernier.x.toFixed(1)} ${base.toFixed(1)} L ${points[0].x.toFixed(1)} ${base.toFixed(1)} Z`;
   const grille = [0, 0.5, 1].map(fraction => {
-    const y = (margeHaut + zoneHauteur - fraction * zoneHauteur).toFixed(1);
-    return `<line x1="${margeGauche}" y1="${y}" x2="${largeur - margeDroite}" y2="${y}" stroke="#f1f5f9" stroke-width="1"></line>`;
+    const y = base - fraction * zoneHauteur;
+    return `<line x1="${margeGauche}" y1="${y.toFixed(1)}" x2="${largeur - margeDroite}" y2="${y.toFixed(1)}" stroke="#eef2f7" stroke-width="1" stroke-dasharray="${fraction === 0 ? "0" : "4 4"}"></line>` +
+      `<text x="${margeGauche - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9" fill="#94a3b8">${Math.round(maximum * fraction)}</text>`;
   }).join("");
-  const etiquettes = points.map(point =>
-    `<text x="${point.x.toFixed(1)}" y="${hauteur - 8}" text-anchor="middle" font-size="8" fill="#94a3b8">${dateCourteCommission(point.debut)}</text>`
-  ).join("");
-  const valeurs = points.map(point =>
-    `<text x="${point.x.toFixed(1)}" y="${(point.y - 6).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="700" fill="#9a3412">${point.commandes}</text>`
-  ).join("");
-  const cercles = points.map(point =>
-    `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="3" fill="#fff" stroke="#ea580c" stroke-width="2"></circle>`
-  ).join("");
+  const etiquettes = points.map((point, position) => {
+    const courant = position === points.length - 1;
+    return `<text x="${point.x.toFixed(1)}" y="${hauteur - 10}" text-anchor="middle" font-size="8.5" font-weight="${courant ? "700" : "500"}" fill="${courant ? "#c2410c" : "#94a3b8"}">${dateCourteCommission(point.debut)}</text>`;
+  }).join("");
+  const reperes = points.map((point, position) => {
+    const courant = position === points.length - 1;
+    const valeur = point.commandes > 0
+      ? `<text x="${point.x.toFixed(1)}" y="${(point.y - 11).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${courant ? "#c2410c" : "#7c2d12"}">${point.commandes}</text>`
+      : "";
+    return courant
+      ? `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="9" fill="#fb923c" opacity="0.18"></circle>` +
+        `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="4.5" fill="#ffffff" stroke="#ea580c" stroke-width="3"></circle>` + valeur
+      : `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="3.2" fill="#ffffff" stroke="#fdba74" stroke-width="2"></circle>` + valeur;
+  }).join("");
   return `<svg viewBox="0 0 ${largeur} ${hauteur}" role="img" aria-label="Commandes par semaine">
+    <defs>
+      <linearGradient id="degradeCroissance" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#fb923c" stop-opacity="0.45"></stop>
+        <stop offset="100%" stop-color="#fb923c" stop-opacity="0.02"></stop>
+      </linearGradient>
+    </defs>
     ${grille}
-    <path d="${aire}" fill="#fed7aa" opacity="0.55"></path>
-    <polyline points="${ligne}" fill="none" stroke="#ea580c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></polyline>
-    ${cercles}${valeurs}${etiquettes}
-    <text x="${margeGauche - 6}" y="${margeHaut + 4}" text-anchor="end" font-size="8" fill="#94a3b8">${maximum}</text>
-    <text x="${margeGauche - 6}" y="${(margeHaut + zoneHauteur + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#94a3b8">0</text>
+    <path d="${aire}" fill="url(#degradeCroissance)"></path>
+    <path d="${ligne}" fill="none" stroke="#ea580c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"></path>
+    ${reperes}${etiquettes}
   </svg>`;
 }
 
@@ -6252,21 +6307,46 @@ function dessinerCroissanceSite(commandes){
   const precedente = semaines[semaines.length - 2];
   const totalCommandes = semaines.reduce((somme, semaine) => somme + semaine.commandes, 0);
   const totalCommission = semaines.reduce((somme, semaine) => somme + semaine.commission, 0);
-  zone.innerHTML =
-    `<div class="graphique-legende"><span><span class="pastille"></span>Commandes par semaine</span>` +
-    `<span>8 dernières semaines</span></div>` + svgCroissance(semaines);
-  const resume = document.getElementById("resumeCroissance");
-  if(!resume) return;
-  let evolution = "";
-  if(precedente && precedente.commandes > 0){
-    const pourcentage = Math.round(((courante.commandes - precedente.commandes) / precedente.commandes) * 100);
-    evolution = ` · ${pourcentage >= 0 ? "▲ +" : "▼ "}${pourcentage} % par rapport à la semaine précédente`;
-  }
-  resume.textContent = `Cette semaine : ${courante.commandes} commande${courante.commandes > 1 ? "s" : ""}` +
-    evolution + ` · Total sur 8 semaines : ${totalCommandes} commande${totalCommandes > 1 ? "s" : ""} ` +
-    `et ${totalCommission.toLocaleString("fr-FR")} FCFA de commission.`;
-}
 
+  let variation = null;
+  if(precedente && precedente.commandes > 0){
+    variation = Math.round(((courante.commandes - precedente.commandes) / precedente.commandes) * 100);
+  }
+  let pastilleEvolution = `<span class="kpi-chip stable">Première semaine</span>`;
+  if(variation !== null){
+    pastilleEvolution = variation > 0
+      ? `<span class="kpi-chip hausse">▲ +${variation} %</span>`
+      : (variation < 0
+        ? `<span class="kpi-chip baisse">▼ ${variation} %</span>`
+        : `<span class="kpi-chip stable">= stable</span>`);
+  }
+
+  zone.innerHTML =
+    `<div class="croissance-kpis">
+       <div class="croissance-kpi mise-en-avant">
+         <span class="kpi-label">Cette semaine</span>
+         <span class="kpi-valeur">${courante.commandes}</span>
+         ${pastilleEvolution}
+       </div>
+       <div class="croissance-kpi">
+         <span class="kpi-label">Semaine passée</span>
+         <span class="kpi-valeur">${precedente ? precedente.commandes : 0}</span>
+         <span class="kpi-note">commande${precedente && precedente.commandes > 1 ? "s" : ""}</span>
+       </div>
+       <div class="croissance-kpi">
+         <span class="kpi-label">Sur 8 semaines</span>
+         <span class="kpi-valeur">${totalCommandes}</span>
+         <span class="kpi-note">commande${totalCommandes > 1 ? "s" : ""}</span>
+       </div>
+     </div>` +
+    `<div class="graphique-legende"><span><span class="pastille"></span>Commandes par semaine</span><span>8 dernières semaines</span></div>` +
+    svgCroissance(semaines);
+
+  const resume = document.getElementById("resumeCroissance");
+  if(resume){
+    resume.textContent = `Commissions cumulées sur ces 8 semaines : ${totalCommission.toLocaleString("fr-FR")} FCFA.`;
+  }
+}
 
 /* =====================================================================
    RAPPELS DE COMMISSION AUTOMATIQUES PAR BOUTIQUE
