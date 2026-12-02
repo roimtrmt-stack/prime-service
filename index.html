@@ -1191,7 +1191,7 @@ body.merci-client-verrouillee .btn-options{
 }
 .item-menu-admin{
   display:flex;
-  align-items:center;
+  align-items:flex-start;
   gap:14px;
   width:100%;
   background:var(--blanc);
@@ -1230,6 +1230,8 @@ body.merci-client-verrouillee .btn-options{
 .item-menu-admin .sous-item{ font-size:12px; font-weight:600; color:#94a3b8; }
 .item-menu-admin .fleche-ronde{
   margin-left:auto;
+  align-self:flex-start;
+  margin-top:1px;
   flex:0 0 auto;
   width:28px;
   height:28px;
@@ -1257,11 +1259,11 @@ body.merci-client-verrouillee .btn-options{
 /* Entrée mise en avant : commissions de la semaine (dégradé orange + halo) */
 .carte-commission-semaine{
   position:relative; overflow:hidden;
-  display:flex; align-items:center; gap:14px;
+  display:flex; align-items:flex-start; gap:14px;
   width:100%; text-align:left; cursor:pointer;
   border:none; border-bottom:1px solid var(--gris-bordure);
   background:linear-gradient(115deg, #fff7ed 0%, #ffedd5 52%, #fed7aa 100%);
-  padding:16px 18px;
+  padding:14px 18px;
   transition:padding-left .15s ease, filter .15s ease;
 }
 .carte-commission-semaine::after{
@@ -1289,7 +1291,7 @@ body.merci-client-verrouillee .btn-options{
   letter-spacing:.3px; text-transform:uppercase;
 }
 .carte-commission-semaine .fleche-ronde{
-  position:relative; z-index:1; margin-left:auto; flex:0 0 auto;
+  position:relative; z-index:1; margin-left:auto; align-self:flex-start; margin-top:1px; flex:0 0 auto;
   width:28px; height:28px; border-radius:999px;
   display:flex; align-items:center; justify-content:center;
   background:#fff; color:#ea580c; font-size:16px; font-weight:800;
@@ -1299,34 +1301,63 @@ body.merci-client-verrouillee .btn-options{
 .bloc-pause-admin{
   border:1px solid var(--gris-bordure);
   border-radius:18px;
-  padding:20px;
+  padding:18px;
   margin-top:18px;
   background:var(--blanc);
   box-shadow:0 6px 22px rgba(15,23,42,0.06);
 }
+.entete-bloc-pause{ display:flex; align-items:flex-start; gap:12px; margin-bottom:14px; }
+.pastille-pause{
+  flex:0 0 auto; width:42px; height:42px; border-radius:13px;
+  display:flex; align-items:center; justify-content:center; font-size:19px;
+  background:linear-gradient(135deg,#fee2e2,#fecaca);
+  box-shadow:0 6px 14px rgba(220,38,38,.18);
+}
+.texte-bloc-pause{ min-width:0; }
+.titre-bloc-pause{ margin:0; font-size:15px; font-weight:800; color:#0f172a; }
+.sous-bloc-pause{ margin:3px 0 0; font-size:12.5px; font-weight:600; color:#94a3b8; line-height:1.45; }
+.bloc-pause-admin .label{ display:block; margin-bottom:6px; font-size:12px; font-weight:800; color:#475569; }
+.bloc-pause-admin .champ-pause{
+  width:100%; padding:12px 14px; border:1px solid var(--gris-bordure); border-radius:12px;
+  background:#f8fafc; font-size:14px; font-weight:600; color:#0f172a;
+  appearance:none; -webkit-appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,#94a3b8 50%),linear-gradient(135deg,#94a3b8 50%,transparent 50%);
+  background-position:calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+  background-size:5px 5px, 5px 5px;
+  background-repeat:no-repeat;
+}
+.bloc-pause-admin .champ-pause:focus{
+  outline:none; border-color:#fca5a5; background-color:#fff;
+  box-shadow:0 0 0 3px rgba(220,38,38,.10);
+}
+.bloc-pause-admin input.champ-pause{ background-image:none; }
 .btn-pause{
-  background:#dc2626;
-  color:var(--blanc);
-  border:none;
-  padding:13px 16px;
-  border-radius:999px;
-  cursor:pointer;
-  font-weight:700;
-  width:100%;
-  box-shadow:0 6px 16px rgba(220,38,38,.25);
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  width:100%; margin-top:12px; padding:14px 16px; border:none; border-radius:14px; cursor:pointer;
+  background:linear-gradient(135deg,#ef4444,#b91c1c); color:var(--blanc);
+  font-size:14px; font-weight:800; letter-spacing:.2px;
+  box-shadow:0 8px 20px rgba(185,28,28,.28);
+  transition:filter .15s ease, transform .15s ease;
 }
-.btn-pause:hover{ opacity:.92; }
+.btn-pause:hover{ filter:brightness(1.05); }
+.btn-pause:active{ transform:translateY(1px); }
+.btn-pause:disabled{ opacity:.6; cursor:default; }
+.pause-active{
+  display:flex; flex-direction:column; gap:10px;
+  padding:12px 14px; border-radius:14px;
+  background:linear-gradient(135deg,#fef2f2,#fee2e2); border:1px solid #fecaca;
+}
+.texte-pause-active{ margin:0; color:#b91c1c; font-weight:800; font-size:13.5px; }
 .btn-reprendre{
-  background:#ea580c;
-  color:var(--blanc);
-  border:none;
-  padding:13px 16px;
-  border-radius:999px;
-  cursor:pointer;
-  font-weight:700;
-  width:100%;
-  box-shadow:0 6px 16px rgba(234,88,12,.25);
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  width:100%; padding:14px 16px; border:none; border-radius:14px; cursor:pointer;
+  background:linear-gradient(135deg,#fb923c,#ea580c); color:var(--blanc);
+  font-size:14px; font-weight:800; letter-spacing:.2px;
+  box-shadow:0 8px 20px rgba(234,88,12,.26);
+  transition:filter .15s ease, transform .15s ease;
 }
+.btn-reprendre:hover{ filter:brightness(1.05); }
+.btn-reprendre:active{ transform:translateY(1px); }
 .btn-reprendre:hover{ opacity:.92; }
 /* ===================== ESPACE VENDEUR : EN-TETE ===================== */
 .banniere-espace-vendeur{
@@ -2011,7 +2042,7 @@ window.addEventListener('orientationchange', function() {
           <span class="fleche-ronde" aria-hidden="true">›</span>
         </button>
         <button class="item-menu-admin historique" onclick="ouvrirHistoriqueAchats()">
-          <span class="icone-item" aria-hidden="true">📋</span>
+          <span class="icone-item" aria-hidden="true">🧾</span>
           <span class="texte-item">
             <span class="titre-item">Historique des achats</span>
             <span class="sous-item">Toutes les commandes passées sur le site</span>
@@ -2045,22 +2076,27 @@ window.addEventListener('orientationchange', function() {
       </div>
 
       <div class="bloc-pause-admin">
-        <h3 class="titre-panneau">⏸️ Mettre le site en pause</h3>
-        <p class="sous-titre-panneau">Bloque les commandes pour tous les clients tant que ce n'est pas réactivé.</p>
+        <div class="entete-bloc-pause">
+          <span class="pastille-pause" aria-hidden="true">⏸️</span>
+          <div class="texte-bloc-pause">
+            <h3 class="titre-bloc-pause">Mettre le site en pause</h3>
+            <p class="sous-bloc-pause">Bloque les commandes pour tous les clients tant que ce n'est pas réactivé.</p>
+          </div>
+        </div>
 
         <div id="controlePauseInactif">
-          <label class="label">Raison</label>
-          <select id="raisonPause" class="champ">
+          <label class="label" for="raisonPause">Raison</label>
+          <select id="raisonPause" class="champ champ-pause">
             <option value="Mauvaise météo">🌧️ Mauvaise météo</option>
             <option value="Temps de repos">😴 Temps de repos</option>
             <option value="Autre raison">✏️ Autre raison</option>
           </select>
-          <input type="text" id="raisonPausePersonnalisee" class="champ" placeholder="Précisez la raison..." style="display:none;">
-          <button class="btn-pause" style="margin-top:10px;" onclick="mettreSiteEnPause()">⏸️ Mettre en pause</button>
+          <input type="text" id="raisonPausePersonnalisee" class="champ champ-pause" placeholder="Précisez la raison..." style="display:none;">
+          <button class="btn-pause" onclick="mettreSiteEnPause()">⏸️ Mettre le site en pause</button>
         </div>
 
-        <div id="controlePauseActif" style="display:none;">
-          <p style="color:#dc2626;font-weight:700;">🔴 Le site est actuellement en pause.</p>
+        <div id="controlePauseActif" class="pause-active" style="display:none;">
+          <p class="texte-pause-active">🔴 Le site est actuellement en pause.</p>
           <button class="btn-reprendre" onclick="reprendreSite()">▶️ Réactiver le site</button>
         </div>
       </div>
@@ -2197,7 +2233,7 @@ window.addEventListener('orientationchange', function() {
 
     <!-- ========== HISTORIQUE DES ACHATS ========== -->
     <div id="historiqueAchats" class="panneau-admin" style="display:none;">
-      <h3 class="titre-panneau">📋 Historique des achats</h3>
+      <h3 class="titre-panneau">🧾 Historique des achats</h3>
       <p class="sous-titre-panneau">Toutes les commandes passées sur le site.</p>
 
       <div id="listeHistoriqueAchats" style="margin:14px 0;">
@@ -7210,7 +7246,7 @@ async function mettreSiteEnPause(){
   const { error } = await supabaseClient.from("parametres").update({ en_pause: true, raison_pause: raison }).eq("id", 1);
 
   bouton.disabled = false;
-  bouton.textContent = "⏸️ Mettre en pause";
+  bouton.textContent = "⏸️ Mettre le site en pause";
 
   if(error){
     alert("Erreur lors de la mise en pause : " + error.message);
