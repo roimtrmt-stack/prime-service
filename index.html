@@ -668,6 +668,8 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
 }
 .etat-commission.verse{ background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; }
 .etat-commission.attente{ background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
+.etat-commission.retard{ background:#fffbeb; color:#b45309; border:1px solid #fcd34d; margin-left:6px; }
+.etat-commission.suspendu{ background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; margin-left:6px; }
 .btn-marquer-paye{
   padding:8px 12px; border-radius:8px; border:1px solid #9a3412; background:#ea580c;
   color:#fff; font-size:12px; font-weight:700; cursor:pointer;
@@ -5943,6 +5945,10 @@ function heureCommission(iso){
    Le sélecteur ne permet pas d'aller au-delà de la semaine en cours. */
 let debutSemaineCommissionAffichee = null;
 
+// Dernières commandes chargées : sert à décider si une boutique peut être
+// réactivée sans relire toute la base après un paiement.
+let cacheCommandesCommission = [];
+
 function semaineCommissionCourante(){
   return debutSemaineCommission(new Date());
 }
@@ -6009,6 +6015,92 @@ function commissionCommande(cmd){
   }, 0);
 }
 
+/* Commissions par boutique et par semaine de collecte, sur toutes les
+   commandes chargées. Clé = clé boutique canonique (celle des paiements). */
+function commissionsParSemaine(commandes){
+  const parCle = new Map();
+  (commandes || []).forEach(cmd => {
+    const quand = new Date(cmd?.created_at);
+    if(isNaN(quand.getTime())) return;
+    const cleSemaine = cleJourCommission(debutSemaineCommission(quand));
+    const articles = Array.isArray(cmd?.articles) ? cmd.articles : [];
+    articles.forEach(a => {
+      const nom = String(a?.nom_boutique || "").trim();
+      if(!nom) return;
+      const quantite = Math.max(1, Math.min(99, Number(a?.quantite) || 1));
+      const commission = Math.max(0, Math.round(Number(a?.commission) || 0));
+      if(commission <= 0) return;
+      const cle = cleBoutiqueCanonique(nom);
+      const entree = parCle.get(cle) || { affiche: nom, telephone: "", parSemaine: new Map() };
+      const tel = String(a?.telephone_boutique || a?.telephone || "").trim();
+      if(!entree.telephone && tel) entree.telephone = tel;
+      entree.parSemaine.set(cleSemaine, (entree.parSemaine.get(cleSemaine) || 0) + commission * quantite);
+      parCle.set(cle, entree);
+    });
+  });
+  return parCle;
+}
+
+function dateCourteSemaine(cleSemaine){
+  const texte = String(cleSemaine || "");
+  if(texte.length < 10) return texte;
+  return texte.slice(8, 10) + "/" + texte.slice(5, 7);
+}
+
+/* Ouvre directement une semaine passée depuis un badge « En retard ». */
+function ouvrirSemaineCommission(cleSemaine){
+  const date = new Date(String(cleSemaine) + "T00:00:00.000Z");
+  if(isNaN(date.getTime())) return;
+  if(date.getTime() > semaineCommissionCourante().getTime()) return;
+  debutSemaineCommissionAffichee = date;
+  dessinerCommissionsSemaine();
+}
+
+/* Réactivation automatique : un paiement suffit à lever une suspension
+   automatique, mais un blocage décidé à la main n'est jamais touché ici.
+   Retourne true quand la boutique vient d'être réactivée. */
+async function libererBoutiqueSiPlusRien(cle){
+  if(!supabaseClient) return false;
+  try{
+    const { data: blocage, error: erreurBlocage } = await supabaseClient
+      .from("boutiques_bloquees")
+      .select("nom_boutique, automatique")
+      .eq("nom_boutique", cle)
+      .maybeSingle();
+    if(erreurBlocage || !blocage || blocage.automatique === false) return false;
+
+    const { data: paiements, error: erreurPaiements } = await supabaseClient
+      .from("commissions_semaine_payees")
+      .select("nom_cle, semaine")
+      .limit(5000);
+    if(erreurPaiements) return false;
+
+    const payees = new Set((paiements || []).map(p => cleBoutiqueCanonique(p.nom_cle) + "|" + String(p.semaine).slice(0, 10)));
+    const courante = cleJourCommission(semaineCommissionCourante());
+    const entree = commissionsParSemaine(cacheCommandesCommission).get(cle);
+    let reste = 0;
+    if(entree){
+      entree.parSemaine.forEach((montant, cleSemaine) => {
+        if(cleSemaine >= courante || montant <= 0) return;
+        if(payees.has(cle + "|" + cleSemaine)) return;
+        reste += montant;
+      });
+    }
+    if(reste > 0) return false;
+
+    await supabaseClient.from("boutiques_bloquees").delete().eq("nom_boutique", cle);
+    const { data: produits } = await supabaseClient.from("produits").select("id, nom_boutique").limit(2000);
+    const ids = (produits || []).filter(p => cleBoutiqueCanonique(p.nom_boutique) === cle).map(p => p.id);
+    if(ids.length > 0) await supabaseClient.from("produits").update({ masque: false }).in("id", ids);
+    await rafraichirCacheBoutiquesBloquees();
+    await chargerProduits();
+    return true;
+  } catch(e){
+    console.warn("Réactivation automatique impossible", e);
+    return false;
+  }
+}
+
 async function dessinerCommissionsSemaine(){
   const conteneur = document.getElementById("listeCommissionsSemaine");
   const resume = document.getElementById("resumeCommissionsSemaine");
@@ -6033,10 +6125,12 @@ async function dessinerCommissionsSemaine(){
   if(resume) resume.innerHTML = "";
 
   try{
-    const [commandesToutes, lecturePaiements] = await Promise.all([
+    const [commandesToutes, lecturePaiements, lectureBlocages] = await Promise.all([
       chargerCommandesCommissions(),
       supabaseClient.from("commissions_semaine_payees").select("nom_cle, semaine, montant, paye_le").limit(5000),
+      supabaseClient.from("boutiques_bloquees").select("nom_boutique, motif, automatique").limit(500),
     ]);
+    cacheCommandesCommission = commandesToutes;
 
     // Paiements : une table absente ou fermée ne doit pas bloquer l'écran, on
     // affiche alors simplement tout le monde en « à verser ».
@@ -6047,6 +6141,10 @@ async function dessinerCommissionsSemaine(){
       paiementsTous
         .filter(p => String(p.semaine) === semaine)
         .forEach(p => paiements.set(String(p.nom_cle), p));
+    }
+    const blocages = new Map();
+    if(!lectureBlocages.error){
+      (lectureBlocages.data || []).forEach(b => blocages.set(cleBoutiqueCanonique(b.nom_boutique), b));
     }
     const statutGeneral = document.getElementById("statutCommissionSemaine");
     if(statutGeneral && !paiementsDisponibles){
@@ -6084,6 +6182,22 @@ async function dessinerCommissionsSemaine(){
       });
     });
 
+    // Semaines antérieures encore impayées : c'est ce qui alimente le badge
+    // « En retard » et le blocage progressif côté serveur.
+    const paiementsParCleSemaine = new Set(paiementsTous.map(p => cleBoutiqueCanonique(p.nom_cle) + "|" + String(p.semaine).slice(0, 10)));
+    const historiqueCommissions = commissionsParSemaine(commandesToutes);
+    const semainesDuesDe = (cle) => {
+      const entree = historiqueCommissions.get(cle);
+      const dues = [];
+      if(!entree) return dues;
+      entree.parSemaine.forEach((montant, cleSemaine) => {
+        if(cleSemaine >= semaine || montant <= 0) return;
+        if(paiementsParCleSemaine.has(cle + "|" + cleSemaine)) return;
+        dues.push({ cleSemaine, montant });
+      });
+      return dues.sort((a, b) => a.cleSemaine.localeCompare(b.cleSemaine));
+    };
+
     const lignes = Array.from(parBoutique.entries())
       .map(([cle, ligne]) => ({
         cle,
@@ -6093,8 +6207,31 @@ async function dessinerCommissionsSemaine(){
         articles: ligne.articles,
         commandes: ligne.commandes.size,
         paiement: paiements.get(cle) || null,
-      }))
-      .sort((a, b) => b.attendu - a.attendu || a.affiche.localeCompare(b.affiche, "fr"));
+        semainesDues: semainesDuesDe(cle),
+        blocage: blocages.get(cle) || null,
+      }));
+
+    // Une boutique sans vente cette semaine peut toutefois être en retard :
+    // elle apparaît quand même pour que le badge reste visible.
+    const dejaListees = new Set(lignes.map(ligne => ligne.cle));
+    historiqueCommissions.forEach((entree, cle) => {
+      if(dejaListees.has(cle)) return;
+      const semainesDues = semainesDuesDe(cle);
+      if(semainesDues.length === 0) return;
+      lignes.push({
+        cle,
+        affiche: entree.affiche,
+        telephone: entree.telephone,
+        attendu: 0,
+        articles: 0,
+        commandes: 0,
+        paiement: null,
+        semainesDues,
+        blocage: blocages.get(cle) || null,
+      });
+    });
+
+    lignes.sort((a, b) => b.attendu - a.attendu || a.affiche.localeCompare(b.affiche, "fr"));
 
     const totalAttendu = lignes.reduce((somme, ligne) => somme + ligne.attendu, 0);
     const totalRecu = lignes
@@ -6119,7 +6256,7 @@ async function dessinerCommissionsSemaine(){
         <div class="tuile"><span class="label-tuile">Reste</span><span class="valeur">${Math.max(0, totalAttendu - totalRecu).toLocaleString("fr-FR")} F</span></div>`;
     }
 
-    const restantes = lignes.filter(ligne => !ligne.paiement);
+    const restantes = lignes.filter(ligne => !ligne.paiement && ligne.attendu > 0);
     if(lignes.length === 0){
       conteneur.innerHTML = '<p style="color:#666;text-align:center;padding:18px 0;">Aucune commission sur cette semaine : aucune commande n\'a généré de commission.</p>';
     } else {
@@ -6140,20 +6277,30 @@ async function dessinerCommissionsSemaine(){
                 ${ligne.telephone ? ` · 📞 ${echapperHtml(ligne.telephone)}` : ""}
               </div>
               <div style="font-size:13px;color:#9a3412;font-weight:800;margin-top:4px;">
-                ${ligne.attendu.toLocaleString("fr-FR")} FCFA
+                ${ligne.attendu > 0 ? `${ligne.attendu.toLocaleString("fr-FR")} FCFA` : "Aucune vente cette semaine"}
               </div>
-              <span class="etat-commission ${verse ? "verse" : "attente"}">
-                ${verse ? `✅ Reçu ${heureCommission(ligne.paiement.paye_le)}` : "⏳ À verser"}
-              </span>
+              ${ligne.attendu > 0
+                ? `<span class="etat-commission ${verse ? "verse" : "attente"}">
+                     ${verse ? `✅ Reçu ${heureCommission(ligne.paiement.paye_le)}` : "⏳ À verser"}
+                   </span>`
+                : ""}
+              ${ligne.semainesDues && ligne.semainesDues.length > 0
+                ? `<span class="etat-commission retard">⏳ En retard : semaine du ${dateCourteSemaine(ligne.semainesDues[0].cleSemaine)} · ${ligne.semainesDues.reduce((somme, due) => somme + due.montant, 0).toLocaleString("fr-FR")} FCFA</span>`
+                : ""}
+              ${ligne.blocage
+                ? `<span class="etat-commission suspendu">🔒 ${ligne.blocage.automatique === false ? "Blocage manuel" : "Publication suspendue"}</span>`
+                : ""}
               ${verse && montantPaye !== ligne.attendu
                 ? `<div style="font-size:11px;color:#b45309;margin-top:4px;">Montant enregistré au paiement : ${montantPaye.toLocaleString("fr-FR")} FCFA</div>`
                 : ""}
             </div>
             <div class="actions-ligne-commission">
-              ${verse
-                ? `<button type="button" class="btn-annuler-paye" onclick="annulerCommissionSemainePayee(${cleJs})">↩️ Annuler</button>`
-                : `${estSemaineCourante ? `<button type="button" class="btn-prevenir-commission" data-cle="${echapperHtml(ligne.cle)}" data-nom="${echapperHtml(ligne.affiche)}" data-montant="${String(ligne.attendu)}" data-telephone="${echapperHtml(ligne.telephone)}" onclick="envoyerRappelCommissionSemaine(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${telJs})">🔔 Prévenir</button>` : ""}
-                   <button type="button" class="btn-marquer-paye" onclick="marquerCommissionSemainePayee(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${String(ligne.commandes)}, ${telJs})">✅ Marquer payé</button>`}
+              ${ligne.attendu <= 0
+                ? `<button type="button" class="btn-lien-commission" onclick="ouvrirSemaineCommission('${ligne.semainesDues[0].cleSemaine}')">Voir la semaine du ${dateCourteSemaine(ligne.semainesDues[0].cleSemaine)}</button>`
+                : (verse
+                  ? `<button type="button" class="btn-annuler-paye" onclick="annulerCommissionSemainePayee(${cleJs})">↩️ Annuler</button>`
+                  : `${estSemaineCourante ? `<button type="button" class="btn-prevenir-commission" data-cle="${echapperHtml(ligne.cle)}" data-nom="${echapperHtml(ligne.affiche)}" data-montant="${String(ligne.attendu)}" data-telephone="${echapperHtml(ligne.telephone)}" onclick="envoyerRappelCommissionSemaine(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${telJs})">🔔 Prévenir</button>` : ""}
+                     <button type="button" class="btn-marquer-paye" onclick="marquerCommissionSemainePayee(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${String(ligne.commandes)}, ${telJs})">✅ Marquer payé</button>`)}
             </div>
           </div>`;
       }).join("") +
@@ -6217,7 +6364,12 @@ async function marquerCommissionSemainePayee(cle, nomAffiche, montant, commandes
         paye_le: new Date().toISOString(),
       }, { onConflict: "nom_cle,semaine" });
     if(error) throw error;
-    if(statut){ statut.style.color = "#ea580c"; statut.textContent = `✅ Commission de ${nomAffiche} marquée comme reçue.`; }
+    const reactivee = await libererBoutiqueSiPlusRien(cle);
+    if(statut){
+      statut.style.color = "#ea580c";
+      statut.textContent = `✅ Commission de ${nomAffiche} marquée comme reçue.` +
+        (reactivee ? " Publication réactivée automatiquement." : "");
+    }
     await dessinerCommissionsSemaine();
   } catch(e){
     console.error("Marquage commission semaine impossible ", e);

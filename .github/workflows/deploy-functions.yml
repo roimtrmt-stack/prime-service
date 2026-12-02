@@ -120,3 +120,11 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: supabase functions deploy alerte-boutique-injoignable --remote="$SUPABASE_PROJECT_REF" --yes
+
+      # Relances et suspension de commission : appelées par pg_cron avec la clé
+      # publishable, donc la vérification JWT par défaut est conservée.
+      - name: Déployer relancer-commissions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: supabase functions deploy relancer-commissions --remote="$SUPABASE_PROJECT_REF" --yes
