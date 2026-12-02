@@ -2248,7 +2248,7 @@ window.addEventListener('orientationchange', function() {
 
     <form id="formArticle" style="display:none;" onsubmit="return publierArticle(event)">
 
-      <h3 id="titreFormArticle" style="margin-top:0;">➕ Ajouter un article</h3>
+      <h3 id="titreFormArticle" style="margin-top:0;">✏️ Modifier l'article</h3>
 
       <label class="cadre-photo" id="cadrePhoto">
         <span id="signePlus">+</span>
@@ -2288,7 +2288,7 @@ window.addEventListener('orientationchange', function() {
         <!-- injecté par JS -->
       </div>
 
-      <button type="submit" class="btn-principal">Publier l'article</button>
+      <button type="submit" class="btn-principal">Enregistrer les modifications</button>
       <button type="button" class="btn-retour-lien" onclick="fermerFormulaireArticle()">Annuler</button>
       <p id="statutPublication" class="statut-envoi"></p>
     </form>
@@ -4572,78 +4572,48 @@ async function majPastilleNouvellesCommandes(){
   }
 }
 
-let articleEnEdition = null; // id de l'article en cours de modification, ou null si ajout
+let articleEnEdition = null; // id de l'article en cours de modification (le formulaire ne crée plus d'article)
 
+/* Ce formulaire ne sert plus qu'à MODIFIER un article déjà publié. L'ajout se
+   fait uniquement à l'inscription (le boutiquier envoie ses photos, le serveur
+   publie). Sans article en main on refuse donc de l'ouvrir : un retour
+   navigateur ne peut pas rouvrir un formulaire d'ajout vide. */
 function ouvrirFormulaireArticle(articleAModifier){
+  if(!articleAModifier || !articleAModifier.id) return false;
+
   afficherPanneauAdmin("formArticle");
   construireCasesACocher();
 
   const titreFormulaire = document.getElementById("titreFormArticle");
   const boutonSubmit = document.querySelector("#formArticle button[type=submit]");
 
-  if(articleAModifier && articleAModifier.id){
-    // ===== Vraie modification d'un article déjà publié =====
-    articleEnEdition = articleAModifier.id;
-    if(titreFormulaire) titreFormulaire.textContent = "✏️ Modifier l'article";
-    if(boutonSubmit) boutonSubmit.textContent = "Enregistrer les modifications";
+  articleEnEdition = articleAModifier.id;
+  if(titreFormulaire) titreFormulaire.textContent = "✏️ Modifier l'article";
+  if(boutonSubmit) boutonSubmit.textContent = "Enregistrer les modifications";
 
-    document.getElementById("nomArticleAdmin").value = articleAModifier.nom || "";
-    document.getElementById("nomBoutiqueAdmin").value = articleAModifier.nom_boutique || "";
-    document.getElementById("telephoneArticleAdmin").value = articleAModifier.telephone || articleAModifier.telephone_boutique || "";
-    document.getElementById("prixArticleAdmin").value = Math.max(0, Number(articleAModifier.prix || 0) - (Number(articleAModifier.commission) || 0));
-    document.getElementById("commissionArticleAdmin").value = articleAModifier.commission ?? "";
-    document.getElementById("stockArticleAdmin").value = articleAModifier.stock || 1;
-    document.getElementById("adresseBoutiqueAdmin").value = articleAModifier.adresse || articleAModifier.adresse_boutique || "";
-    document.getElementById("latBoutiqueAdmin").value = articleAModifier.lat || "";
-    document.getElementById("lngBoutiqueAdmin").value = articleAModifier.lng || "";
+  document.getElementById("nomArticleAdmin").value = articleAModifier.nom || "";
+  document.getElementById("nomBoutiqueAdmin").value = articleAModifier.nom_boutique || "";
+  document.getElementById("telephoneArticleAdmin").value = articleAModifier.telephone || articleAModifier.telephone_boutique || "";
+  document.getElementById("prixArticleAdmin").value = Math.max(0, Number(articleAModifier.prix || 0) - (Number(articleAModifier.commission) || 0));
+  document.getElementById("commissionArticleAdmin").value = articleAModifier.commission ?? "";
+  document.getElementById("stockArticleAdmin").value = articleAModifier.stock || 1;
+  document.getElementById("adresseBoutiqueAdmin").value = articleAModifier.adresse || articleAModifier.adresse_boutique || "";
+  document.getElementById("latBoutiqueAdmin").value = articleAModifier.lat || "";
+  document.getElementById("lngBoutiqueAdmin").value = articleAModifier.lng || "";
 
-    if(articleAModifier.image_url){
-      document.getElementById("apercuPhoto").src = articleAModifier.image_url;
-      document.getElementById("apercuPhoto").style.display = "block";
-      document.getElementById("signePlus").style.display = "none";
-    }
-
-    // Coche le rayon d'origine (l'article ne changera que ce rayon-là s'il est déplacé)
-    const caseOrigine = document.querySelector(
-      `#caseACocherSousCategories input[value="${articleAModifier.categorie_id}|${articleAModifier.sous_categorie_id}"]`
-    );
-    if(caseOrigine) caseOrigine.checked = true;
-
-  } else if(articleAModifier){
-    // ===== Pré-remplissage depuis une demande de boutiquier (nouvel article) =====
-    articleEnEdition = null;
-    if(titreFormulaire) titreFormulaire.textContent = "📥 Publier la demande du boutiquier";
-    if(boutonSubmit) boutonSubmit.textContent = "Publier l'article";
-
-    document.getElementById("nomBoutiqueAdmin").value = articleAModifier.nom_boutique || "";
-    document.getElementById("adresseBoutiqueAdmin").value = articleAModifier.adresse || articleAModifier["texte d'adresse"] || "";
-    document.getElementById("prixArticleAdmin").value = Math.max(0, Number(articleAModifier.prix || 0) - (Number(articleAModifier.commission) || 0));
-    document.getElementById("commissionArticleAdmin").value = articleAModifier.commission ?? "";
-    document.getElementById("stockArticleAdmin").value = articleAModifier.stock || 1;
-    document.getElementById("adresseBoutiqueAdmin").value = articleAModifier.adresse || "";
-if(articleAModifier.lat && articleAModifier.lng){
-  document.getElementById("statutPositionAdmin").textContent = "✅ Position déjà enregistrée";
-  document.getElementById("statutPositionAdmin").style.color = "#ea580c";
-}
-    document.getElementById("latBoutiqueAdmin").value = articleAModifier.lat || "";
-if(articleAModifier.lat && articleAModifier.lng){
-  document.getElementById("statutPositionAdmin").textContent = "✅ Position déjà enregistrée";
-  document.getElementById("statutPositionAdmin").style.color = "#ea580c";
-}
-    document.getElementById("lngBoutiqueAdmin").value = articleAModifier.lng || "";
-
-    if(articleAModifier.image_url){
-      document.getElementById("apercuPhoto").src = articleAModifier.image_url;
-      document.getElementById("apercuPhoto").style.display = "block";
-      document.getElementById("signePlus").style.display = "none";
-    }
-
-  } else {
-    // ===== Ajout d'un article tout neuf =====
-    articleEnEdition = null;
-    if(titreFormulaire) titreFormulaire.textContent = "➕ Ajouter un article";
-    if(boutonSubmit) boutonSubmit.textContent = "Publier l'article";
+  if(articleAModifier.image_url){
+    document.getElementById("apercuPhoto").src = articleAModifier.image_url;
+    document.getElementById("apercuPhoto").style.display = "block";
+    document.getElementById("signePlus").style.display = "none";
   }
+
+  // Coche le rayon d'origine (l'article ne changera que ce rayon-là s'il est déplacé)
+  const caseOrigine = document.querySelector(
+    `#caseACocherSousCategories input[value="${articleAModifier.categorie_id}|${articleAModifier.sous_categorie_id}"]`
+  );
+  if(caseOrigine) caseOrigine.checked = true;
+
+  return true;
 }
 
 function reinitialiserFormulaireArticle(){
@@ -4802,6 +4772,15 @@ function construireCasesACocher(){
 async function publierArticle(event){
   event.preventDefault();
 
+  // Le formulaire ne sert qu'à la modification : sans article identifié, aucune
+  // mise à jour n'est possible (et on ne crée plus d'article depuis cette page).
+  if(!articleEnEdition){
+    const statutSansArticle = document.getElementById("statutPublication");
+    statutSansArticle.style.color = "#dc2626";
+    statutSansArticle.textContent = "⚠️ Ouvrez l'article depuis « Gérer / Supprimer mes articles » pour le modifier.";
+    return false;
+  }
+
   const nomSaisi = document.getElementById("nomArticleAdmin").value.trim();
   const nom = nettoyerNomArticleManuel(nomSaisi, "Article Prime Service");
   const nomBoutique = document.getElementById("nomBoutiqueAdmin").value.trim();
@@ -4855,13 +4834,7 @@ async function publierArticle(event){
     return false;
   }
 
-    if(!articleEnEdition && (lat === null || lng === null)){
-    statutPublication.style.color = "#dc2626";
-    statutPublication.textContent = "⚠️ Cliquez sur \"Utiliser ma position\" pour situer cette boutique — sinon la carte de livraison ne fonctionnera pas pour cet article.";
-    return false;
-  }
-  
-  if(articleEnEdition && !adresse){
+  if(!adresse){
     statutPublication.style.color = "#dc2626";
     statutPublication.textContent = "⚠️ L'adresse est vide. Veuillez la remplir manuellement ou cliquer sur \"Enregistrer ma position\".";
     return false;
@@ -4869,7 +4842,7 @@ async function publierArticle(event){
 
   boutonPublier.disabled = true;
   statutPublication.style.color = "#555";
-  statutPublication.textContent = articleEnEdition ? "⏳ Enregistrement..." : "⏳ Publication en cours...";
+  statutPublication.textContent = "⏳ Enregistrement...";
 
   try{
     // 1. Upload d'une nouvelle photo si le vendeur en a choisi une
@@ -4892,63 +4865,26 @@ async function publierArticle(event){
     }
     if(imageUrl && imageUrl.startsWith("data:")) imageUrl = ""; // sécurité : jamais de dataURL en base
 
-    if(articleEnEdition){
-      // ===== MODE MODIFICATION : on met à jour la ligne existante =====
-      const [categorie_id, sous_categorie_id] = casesCochees[0].value.split("|");
-      const { error: erreurMaj } = await supabaseClient
-        .from("produits")
-        .update({ nom, nom_boutique: nomBoutique, prix, commission, telephone, telephone_boutique: telephone, stock, categorie_id, sous_categorie_id, adresse, lat, lng, image_url: imageUrl })
-        .eq("id", articleEnEdition);
+    // On met à jour la ligne existante (le formulaire ne crée plus d'article).
+    const [categorie_id, sous_categorie_id] = casesCochees[0].value.split("|");
+    const { error: erreurMaj } = await supabaseClient
+      .from("produits")
+      .update({ nom, nom_boutique: nomBoutique, prix, commission, telephone, telephone_boutique: telephone, stock, categorie_id, sous_categorie_id, adresse, lat, lng, image_url: imageUrl })
+      .eq("id", articleEnEdition);
 
-      if(erreurMaj) throw erreurMaj;
+    if(erreurMaj) throw erreurMaj;
 
-      statutPublication.style.color = "#ea580c";
-      statutPublication.textContent = "✅ Article modifié ! La photo sera compressée fidèlement en arrière-plan.";
-      declencherOptimisationPhotosEnArrierePlan();
-
-    } else {
-      // ===== MODE AJOUT : une ligne par rayon coché =====
-      const lignesAInserer = casesCochees.map(caseCochee => {
-        const [categorie_id, sous_categorie_id] = caseCochee.value.split("|");
-        return { nom, nom_boutique: nomBoutique, prix, commission, telephone, telephone_boutique: telephone, stock, categorie_id, sous_categorie_id, adresse, lat, lng, image_url: imageUrl };
-      });
-
-      const { error: erreurInsertion } = await supabaseClient.from("produits").insert(lignesAInserer);
-      if(erreurInsertion) throw erreurInsertion;
-
-      statutPublication.style.color = "#ea580c";
-      statutPublication.textContent = "✅ Article publié ! La photo sera compressée fidèlement en arrière-plan.";
-      declencherOptimisationPhotosEnArrierePlan();
-    }
+    statutPublication.style.color = "#ea580c";
+    statutPublication.textContent = "✅ Article modifié ! La photo sera compressée fidèlement en arrière-plan.";
+    declencherOptimisationPhotosEnArrierePlan();
 
     fichierPhotoSelectionne = null;
 
-    if(articleEnEdition){
-      // Si c'est une modification, on ferme le formulaire ET on rouvre la grille des articles
-      setTimeout(() => {
-        fermerFormulaireArticle();
-        ouvrirGestionArticles(); // On reste sur la liste !
-      }, 1000);
-    } else {
-      // Si c'est un NOUVEL AJOUT, on reste sur le formulaire pour en ajouter un autre !
-      setTimeout(() => {
-        // Réinitialiser le formulaire mais rester dessus
-        const formArticle = document.getElementById("formArticle");
-        formArticle.reset();
-        document.getElementById("apercuPhoto").style.display = "none";
-        document.getElementById("signePlus").style.display = "block";
-        document.getElementById("statutPositionAdmin").textContent = "Position boutique non enregistrée";
-        document.getElementById("statutPublication").textContent = "";
-        document.getElementById("statutPublication").style.color = "#ea580c";
-        document.getElementById("statutPublication").textContent = "✅ Article publié ! Vous pouvez en ajouter un autre.";
-        fichierPhotoSelectionne = null;
-        articleEnEdition = null;
-        document.getElementById("titreFormArticle").textContent = "➕ Ajouter un article";
-        document.querySelector("#formArticle button[type=submit]").textContent = "Publier l'article";
-        // Vider les cases à cocher
-        document.querySelectorAll("#caseACocherSousCategories input:checked").forEach(c => c.checked = false);
-      }, 1000);
-    }
+    // On ferme le formulaire ET on rouvre la grille des articles.
+    setTimeout(() => {
+      fermerFormulaireArticle();
+      ouvrirGestionArticles();
+    }, 1000);
 
   } catch(erreur){
     console.error(erreur);
@@ -4957,7 +4893,7 @@ async function publierArticle(event){
     // aucun canal d'alerte (ni push, ni e-mail) : message explicite plutôt
     // qu'un échec réseau incompréhensible.
     if(String(erreur?.message || "").toLocaleLowerCase("fr-FR").includes("boutique injoignable")){
-      statutPublication.textContent = "⛔ Publication bloquée : cette boutique ne recevrait aucune alerte de commande. Ouvrez Prime Service sur son téléphone, autorisez les notifications (ou enregistrez un e-mail de secours dans « Mes articles »), puis republiez.";
+      statutPublication.textContent = "⛔ Enregistrement bloqué : cette boutique ne recevrait aucune alerte de commande. Ouvrez Prime Service sur son téléphone, autorisez les notifications (ou enregistrez un e-mail de secours dans « Mes articles »), puis enregistrez à nouveau.";
     } else {
       statutPublication.textContent = "❌ Échec de l'enregistrement. Vérifiez votre connexion internet (surtout pour l'envoi de la photo) et réessayez.";
     }
@@ -5896,14 +5832,14 @@ async function gererRetourAdminDepuisHistorique(etat){
   // Si la session admin n'est plus valide, verifierSessionAdmin affiche
   // lui-même l'écran de connexion ; on ne force donc pas le panneau.
   if(document.getElementById("admin-accueil").style.display === "block" || panneau === "admin-accueil"){
-    afficherPanneauAdmin(panneau, false);
-    if(panneau === "gestionArticles" || panneau === "gestionBlocages" || panneau === "formArticle"){
-      if(panneau === "gestionArticles") dessinerGestionArticles();
-      else if(panneau === "formArticle") ouvrirFormulaireArticle();
-      else dessinerGestionBlocages();
-    } else if(panneau === "commissionsSemaine"){
-      dessinerCommissionsSemaine();
-    }
+    // « formArticle » n'est pas restaurable tel quel : ce panneau n'existe que
+    // pour modifier un article précis, et aucun article n'est en main au retour
+    // navigateur. On ramène donc sur la liste des articles, jamais un vide.
+    const panneauARestaurer = panneau === "formArticle" ? "gestionArticles" : panneau;
+    afficherPanneauAdmin(panneauARestaurer, false);
+    if(panneauARestaurer === "gestionArticles") dessinerGestionArticles();
+    else if(panneauARestaurer === "gestionBlocages") dessinerGestionBlocages();
+    else if(panneauARestaurer === "commissionsSemaine") dessinerCommissionsSemaine();
   }
   majBandeauAdmin();
 }
