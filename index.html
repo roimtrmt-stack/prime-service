@@ -5999,7 +5999,7 @@ function dessinerDiagnosticNotifications(boutiques, avertissements){
           Canal : <strong>${b.mode_notification === "email" ? "e-mail" : "notification"}</strong>${b.email_secours ? " · ✉️ " + echapperHtml(b.email_secours) : " · pas d'e-mail de secours"}
         </div>
         ${lien
-          ? `<button type="button" class="btn-lien-activation" onclick="copierLienActivation('${echapperPourOnclick(lien)}', this)">🔗 Renvoyer le lien d'activation</button>`
+          ? `<button type="button" class="btn-lien-activation" onclick="copierLienActivation(${echapperPourOnclick(lien)}, this)">🔗 Renvoyer le lien d'activation</button>`
           : `<p class="details-diagnostic" style="color:#94a3b8;">Aucun lien actif : il repart avec la prochaine commande de cette boutique.</p>`}
       </div>`;
   }).join("");
