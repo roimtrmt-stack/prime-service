@@ -1348,6 +1348,12 @@ body.merci-client-verrouillee .btn-options{
   background:linear-gradient(135deg,#fef2f2,#fee2e2); border:1px solid #fecaca;
 }
 .texte-pause-active{ margin:0; color:#b91c1c; font-weight:800; font-size:13.5px; }
+.statut-pause{
+  display:none; margin:10px 0 0; font-size:12.5px; font-weight:700;
+  line-height:1.45; color:#475569;
+}
+.statut-pause.succes{ color:#c2410c; }
+.statut-pause.erreur{ color:#dc2626; }
 .btn-reprendre{
   display:flex; align-items:center; justify-content:center; gap:8px;
   width:100%; padding:14px 16px; border:none; border-radius:14px; cursor:pointer;
@@ -2099,6 +2105,8 @@ window.addEventListener('orientationchange', function() {
           <p class="texte-pause-active">🔴 Le site est actuellement en pause.</p>
           <button class="btn-reprendre" onclick="reprendreSite()">▶️ Réactiver le site</button>
         </div>
+
+        <p id="statutPause" class="statut-pause" role="status" aria-live="polite"></p>
       </div>
     </div>
 
@@ -7170,12 +7178,23 @@ document.addEventListener("change", (e) => {
   }
 });
 
+/* Confirmation dans la page (pas de popup) : le message s'affiche sous le
+   bouton du bloc pause, comme les statuts du reste de l'espace vendeur. */
+function afficherStatutPause(message, type){
+  const zone = document.getElementById("statutPause");
+  if(!zone) return;
+  zone.textContent = message || "";
+  zone.className = message ? "statut-pause " + (type || "info") : "statut-pause";
+  zone.style.display = message ? "block" : "none";
+}
+
 async function mettreSiteEnPause(){
   const select = document.getElementById("raisonPause");
   const personnalisee = document.getElementById("raisonPausePersonnalisee").value.trim();
   const raison = select.value === "Autre raison" && personnalisee ? personnalisee : select.value;
   const bouton = document.querySelector("#controlePauseInactif .btn-pause");
 
+  afficherStatutPause("");
   bouton.disabled = true;
   bouton.textContent = "⏳ Mise en pause...";
 
@@ -7185,10 +7204,10 @@ async function mettreSiteEnPause(){
   bouton.textContent = "⏸️ Mettre le site en pause";
 
   if(error){
-    alert("Erreur lors de la mise en pause : " + error.message);
+    afficherStatutPause("❌ Erreur lors de la mise en pause : " + error.message, "erreur");
     console.error(error);
   } else {
-    alert("✅ Le site est maintenant en pause pour tous vos clients.");
+    afficherStatutPause("✅ Le site est maintenant en pause pour tous vos clients.", "succes");
   }
 }
 
@@ -7197,6 +7216,7 @@ async function reprendreSite(bouton){
   if(!el) return;
   const ancien = el.textContent;
 
+  afficherStatutPause("");
   el.disabled = true;
   el.textContent = "⏳ Réactivation...";
 
@@ -7206,14 +7226,14 @@ async function reprendreSite(bouton){
   el.textContent = ancien;
 
   if(error){
-    alert("Erreur lors de la réactivation : " + error.message);
+    afficherStatutPause("❌ Erreur lors de la réactivation : " + error.message, "erreur");
     console.error(error);
     return false;
   }
 
   // Masque immédiatement l'écran "site en pause" sur cet appareil
   appliquerEtatPause(false, "");
-  alert("✅ Le site est de nouveau actif pour tous vos clients.");
+  afficherStatutPause("✅ Le site est de nouveau actif pour tous vos clients.", "succes");
   return true;
 }
 
