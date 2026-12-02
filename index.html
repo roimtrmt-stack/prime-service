@@ -629,6 +629,29 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   color:#64748b; display:block; margin-bottom:2px;
 }
 .resume-commissions .valeur{ font-size:16px; font-weight:800; color:#9a3412; }
+.selecteur-semaine{
+  display:flex; align-items:center; gap:10px; margin:4px 0 0;
+  background:#fff; border:1px solid var(--gris-bordure); border-radius:14px; padding:8px 10px;
+}
+.btn-semaine{
+  flex:0 0 auto; width:36px; height:36px; border-radius:999px; cursor:pointer;
+  border:1px solid var(--gris-bordure); background:#f8fafc; color:#c2410c;
+  font-size:20px; font-weight:800; line-height:1;
+}
+.btn-semaine:hover{ background:#ffedd5; border-color:#fed7aa; }
+.btn-semaine:disabled{ opacity:.35; cursor:default; background:#f8fafc; border-color:var(--gris-bordure); }
+.etiquette-semaine{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; text-align:center; }
+.etiquette-semaine .titre-semaine{ font-size:14px; font-weight:800; color:#9a3412; }
+.etiquette-semaine .sous-semaine{ font-size:11.5px; font-weight:600; color:#94a3b8; }
+.lien-semaine-courante{
+  display:block; margin:8px auto 0; background:none; border:none; padding:0;
+  color:#c2410c; font-size:12px; font-weight:700; cursor:pointer; text-decoration:underline;
+}
+.total-lancement{
+  margin:12px 0 0; padding:10px 12px; border-radius:12px;
+  background:linear-gradient(135deg, #fff7ed, #ffedd5); border:1px solid #fed7aa;
+  font-size:12.5px; font-weight:700; color:#9a3412; line-height:1.5;
+}
 .commission-semaine-ligne{
   border:1px solid var(--gris-bordure); border-radius:12px; background:#fff;
   padding:10px 12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;
@@ -2094,6 +2117,17 @@ window.addEventListener('orientationchange', function() {
       <p class="sous-titre-panneau" id="periodeCommissionsSemaine">
         Ce que chaque boutique doit verser pour la collecte du samedi.
       </p>
+
+      <div class="selecteur-semaine">
+        <button type="button" class="btn-semaine" onclick="decalerSemaineCommission(-1)" aria-label="Semaine précédente">‹</button>
+        <div class="etiquette-semaine">
+          <span class="titre-semaine" id="etiquetteSemaineCommission">Cette semaine</span>
+          <span class="sous-semaine" id="plageSemaineCommission">du 29/11 au 05/12</span>
+        </div>
+        <button type="button" class="btn-semaine" id="btnSemaineSuivante" onclick="decalerSemaineCommission(1)" aria-label="Semaine suivante">›</button>
+      </div>
+      <button type="button" class="lien-semaine-courante" id="lienSemaineCourante" onclick="revenirSemaineCouranteCommission()" style="display:none;">↩️ Revenir à la semaine en cours</button>
+      <p id="totalDepuisLancement" class="total-lancement">Total depuis le lancement : calcul en cours…</p>
 
       <div id="resumeCommissionsSemaine" class="resume-commissions"></div>
 
@@ -5905,9 +5939,74 @@ function heureCommission(iso){
     date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
 
+/* Semaine affichée dans le panneau : début de semaine (dimanche 00:00 UTC).
+   Le sélecteur ne permet pas d'aller au-delà de la semaine en cours. */
+let debutSemaineCommissionAffichee = null;
+
+function semaineCommissionCourante(){
+  return debutSemaineCommission(new Date());
+}
+
 function ouvrirCommissionsSemaine(){
+  debutSemaineCommissionAffichee = semaineCommissionCourante();
   afficherPanneauAdmin("commissionsSemaine");
   dessinerCommissionsSemaine();
+}
+
+function decalerSemaineCommission(delta){
+  const courante = semaineCommissionCourante();
+  const depart = debutSemaineCommissionAffichee || courante;
+  const cible = new Date(depart.getTime() + Number(delta) * 7 * 24 * 60 * 60 * 1000);
+  if(cible.getTime() > courante.getTime()) return;
+  debutSemaineCommissionAffichee = cible;
+  dessinerCommissionsSemaine();
+}
+
+function revenirSemaineCouranteCommission(){
+  debutSemaineCommissionAffichee = semaineCommissionCourante();
+  dessinerCommissionsSemaine();
+}
+
+function majSelecteurSemaineCommission(debut, courante){
+  const titre = document.getElementById("etiquetteSemaineCommission");
+  const plage = document.getElementById("plageSemaineCommission");
+  const boutonSuivante = document.getElementById("btnSemaineSuivante");
+  const lien = document.getElementById("lienSemaineCourante");
+  const fin = new Date(debut.getTime() + 6 * 24 * 60 * 60 * 1000);
+  const estCourante = debut.getTime() === courante.getTime();
+  const memeAnnee = debut.getUTCFullYear() === courante.getUTCFullYear();
+  const jourEtMois = (date) => dateCourteCommission(date) + (memeAnnee ? "" : "/" + String(date.getUTCFullYear()).slice(2));
+  if(titre) titre.textContent = estCourante ? "Cette semaine" : "Semaine du " + jourEtMois(debut);
+  if(plage) plage.textContent = `du ${jourEtMois(debut)} au ${jourEtMois(fin)}`;
+  if(boutonSuivante) boutonSuivante.disabled = estCourante;
+  if(lien) lien.style.display = estCourante ? "none" : "block";
+}
+
+/* Toutes les commandes, par pages : PostgREST plafonne à 1000 lignes par
+   requête et le total « depuis le lancement » doit rester exact. */
+async function chargerCommandesCommissions(){
+  const toutes = [];
+  const taille = 1000;
+  for(let page = 0; page < 5; page++){
+    const { data, error } = await supabaseClient
+      .from("commandes")
+      .select("id, created_at, articles")
+      .order("created_at", { ascending: false })
+      .range(page * taille, page * taille + taille - 1);
+    if(error) throw error;
+    const lignes = data || [];
+    toutes.push(...lignes);
+    if(lignes.length < taille) break;
+  }
+  return toutes;
+}
+
+function commissionCommande(cmd){
+  const articles = Array.isArray(cmd?.articles) ? cmd.articles : [];
+  return articles.reduce((somme, a) => {
+    const quantite = Math.max(1, Math.min(99, Number(a?.quantite) || 1));
+    return somme + Math.max(0, Math.round(Number(a?.commission) || 0)) * quantite;
+  }, 0);
 }
 
 async function dessinerCommissionsSemaine(){
@@ -5920,10 +6019,13 @@ async function dessinerCommissionsSemaine(){
     return;
   }
 
-  const debut = debutSemaineCommission(new Date());
+  const courante = semaineCommissionCourante();
+  const debut = debutSemaineCommissionAffichee || courante;
+  const estSemaineCourante = debut.getTime() === courante.getTime();
   const fin = new Date(debut.getTime() + 7 * 24 * 60 * 60 * 1000);
   const semaine = cleJourCommission(debut);
   const dernierJour = new Date(fin.getTime() - 24 * 60 * 60 * 1000);
+  majSelecteurSemaineCommission(debut, courante);
   if(periode){
     periode.textContent = `Semaine du ${dateLongueCommission(debut)} au ${dateLongueCommission(dernierJour)} — collecte du samedi.`;
   }
@@ -5931,18 +6033,20 @@ async function dessinerCommissionsSemaine(){
   if(resume) resume.innerHTML = "";
 
   try{
-    const [lectureCommandes, lecturePaiements] = await Promise.all([
-      supabaseClient.from("commandes").select("id, created_at, articles").order("created_at", { ascending: false }).limit(2000),
-      supabaseClient.from("commissions_semaine_payees").select("nom_cle, semaine, montant, paye_le").eq("semaine", semaine).limit(500),
+    const [commandesToutes, lecturePaiements] = await Promise.all([
+      chargerCommandesCommissions(),
+      supabaseClient.from("commissions_semaine_payees").select("nom_cle, semaine, montant, paye_le").limit(5000),
     ]);
-    if(lectureCommandes.error) throw lectureCommandes.error;
 
     // Paiements : une table absente ou fermée ne doit pas bloquer l'écran, on
     // affiche alors simplement tout le monde en « à verser ».
     const paiements = new Map();
     const paiementsDisponibles = !lecturePaiements.error;
+    const paiementsTous = paiementsDisponibles ? (lecturePaiements.data || []) : [];
     if(paiementsDisponibles){
-      (lecturePaiements.data || []).forEach(p => paiements.set(String(p.nom_cle), p));
+      paiementsTous
+        .filter(p => String(p.semaine) === semaine)
+        .forEach(p => paiements.set(String(p.nom_cle), p));
     }
     const statutGeneral = document.getElementById("statutCommissionSemaine");
     if(statutGeneral && !paiementsDisponibles){
@@ -5953,7 +6057,7 @@ async function dessinerCommissionsSemaine(){
     }
 
     const parBoutique = new Map();
-    (lectureCommandes.data || []).forEach(cmd => {
+    commandesToutes.forEach(cmd => {
       const quand = new Date(cmd.created_at);
       if(isNaN(quand.getTime()) || quand < debut || quand >= fin) return;
       const articles = Array.isArray(cmd.articles) ? cmd.articles : [];
@@ -5996,6 +6100,18 @@ async function dessinerCommissionsSemaine(){
     const totalRecu = lignes
       .filter(ligne => ligne.paiement)
       .reduce((somme, ligne) => somme + Math.max(0, Math.round(Number(ligne.paiement.montant) || ligne.attendu)), 0);
+
+    // Total depuis le lancement : toutes les commissions générées par les
+    // commandes, et tout ce qui a déjà été encaissé (toutes semaines).
+    const totalLancement = commandesToutes.reduce((somme, cmd) => somme + commissionCommande(cmd), 0);
+    const totalEncaisse = paiementsTous.reduce((somme, p) => somme + Math.max(0, Math.round(Number(p.montant) || 0)), 0);
+    const blocTotal = document.getElementById("totalDepuisLancement");
+    if(blocTotal){
+      blocTotal.innerHTML = `Depuis le lancement : <strong>${totalLancement.toLocaleString("fr-FR")} FCFA</strong> de commissions` +
+        (paiementsDisponibles
+          ? ` · <strong>${totalEncaisse.toLocaleString("fr-FR")} FCFA</strong> déjà encaissés.`
+          : ` · encaissements indisponibles pour le moment.`);
+    }
     if(resume){
       resume.innerHTML = `
         <div class="tuile"><span class="label-tuile">Attendu</span><span class="valeur">${totalAttendu.toLocaleString("fr-FR")} F</span></div>
@@ -6005,7 +6121,7 @@ async function dessinerCommissionsSemaine(){
 
     const restantes = lignes.filter(ligne => !ligne.paiement);
     if(lignes.length === 0){
-      conteneur.innerHTML = '<p style="color:#666;text-align:center;padding:18px 0;">Aucune commission cette semaine pour le moment : aucune commande n\'a encore généré de commission.</p>';
+      conteneur.innerHTML = '<p style="color:#666;text-align:center;padding:18px 0;">Aucune commission sur cette semaine : aucune commande n\'a généré de commission.</p>';
     } else {
       conteneur.innerHTML = lignes.map(ligne => {
         const verse = !!ligne.paiement;
@@ -6036,19 +6152,19 @@ async function dessinerCommissionsSemaine(){
             <div class="actions-ligne-commission">
               ${verse
                 ? `<button type="button" class="btn-annuler-paye" onclick="annulerCommissionSemainePayee(${cleJs})">↩️ Annuler</button>`
-                : `<button type="button" class="btn-prevenir-commission" data-cle="${echapperHtml(ligne.cle)}" data-nom="${echapperHtml(ligne.affiche)}" data-montant="${String(ligne.attendu)}" data-telephone="${echapperHtml(ligne.telephone)}" onclick="envoyerRappelCommissionSemaine(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${telJs})">🔔 Prévenir</button>
+                : `${estSemaineCourante ? `<button type="button" class="btn-prevenir-commission" data-cle="${echapperHtml(ligne.cle)}" data-nom="${echapperHtml(ligne.affiche)}" data-montant="${String(ligne.attendu)}" data-telephone="${echapperHtml(ligne.telephone)}" onclick="envoyerRappelCommissionSemaine(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${telJs})">🔔 Prévenir</button>` : ""}
                    <button type="button" class="btn-marquer-paye" onclick="marquerCommissionSemainePayee(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${String(ligne.commandes)}, ${telJs})">✅ Marquer payé</button>`}
             </div>
           </div>`;
       }).join("") +
         `<div class="actions-commission-semaine">
-          ${restantes.length > 0 ? `<button type="button" class="btn-prevenir-tous" onclick="envoyerRappelsCommissionsSemaine()">🔔 Envoyer les rappels (${restantes.length})</button>` : ""}
+          ${estSemaineCourante && restantes.length > 0 ? `<button type="button" class="btn-prevenir-tous" onclick="envoyerRappelsCommissionsSemaine()">🔔 Envoyer les rappels (${restantes.length})</button>` : ""}
           <button type="button" class="btn-lien-commission" onclick="ouvrirEnvoiNotification()">📣 Envoyer une notification à tous</button>
         </div>`;
     }
 
     filtrerCommissionsSemaine();
-    dessinerCroissanceSite(lectureCommandes.data || []);
+    dessinerCroissanceSite(commandesToutes);
   } catch(e){
     console.error("Erreur commissions de la semaine ", e);
     conteneur.innerHTML = `<p style="color:#dc2626;text-align:center;">⚠️ ${echapperHtml(e?.message || "Impossible de calculer les commissions.")}</p>`;
@@ -6080,9 +6196,11 @@ function filtrerCommissionsSemaine(){
 async function marquerCommissionSemainePayee(cle, nomAffiche, montant, commandes, telephone){
   if(!supabaseClient){ alert("Connexion Supabase indisponible."); return; }
   const montantArrondi = Math.max(0, Math.round(Number(montant) || 0));
+  const debutSemaine = debutSemaineCommissionAffichee || semaineCommissionCourante();
+  const finSemaine = new Date(debutSemaine.getTime() + 6 * 24 * 60 * 60 * 1000);
   const question = `Marquer la commission de « ${nomAffiche} » comme PAYÉE ?\n\n` +
     `Montant : ${montantArrondi.toLocaleString("fr-FR")} FCFA\n` +
-    `Semaine : ${dateLongueCommission(debutSemaineCommission(new Date()))} → samedi.` +
+    `Semaine du ${dateLongueCommission(debutSemaine)} au ${dateLongueCommission(finSemaine)}.` +
     (telephone ? `\nTéléphone : ${telephone}` : "");
   if(!confirm(question)) return;
   const statut = document.getElementById("statutCommissionSemaine");
@@ -6092,7 +6210,7 @@ async function marquerCommissionSemainePayee(cle, nomAffiche, montant, commandes
       .from("commissions_semaine_payees")
       .upsert({
         nom_cle: cle,
-        semaine: cleJourCommission(debutSemaineCommission(new Date())),
+        semaine: cleJourCommission(debutSemaine),
         nom_affiche: nomAffiche,
         montant: montantArrondi,
         commandes: Math.max(0, Math.round(Number(commandes) || 0)),
@@ -6116,7 +6234,7 @@ async function annulerCommissionSemainePayee(cle){
       .from("commissions_semaine_payees")
       .delete()
       .eq("nom_cle", cle)
-      .eq("semaine", cleJourCommission(debutSemaineCommission(new Date())));
+      .eq("semaine", cleJourCommission(debutSemaineCommissionAffichee || semaineCommissionCourante()));
     if(error) throw error;
     if(statut){ statut.style.color = "#ea580c"; statut.textContent = "↩️ Paiement annulé : la boutique repasse en « à verser »."; }
     await dessinerCommissionsSemaine();
