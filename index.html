@@ -6704,7 +6704,7 @@ function filtrerCommissionsBoutiquiers(){
 
 function messageRappelCommission(affiche, montantDue){
   return `Bonjour ${affiche},\n\n` +
-    `La commission Prime Service me doit est actuellement de ${Number(montantDue).toLocaleString("fr-FR")} FCFA.\n\n` +
+    `Votre commission Prime Service est actuellement de ${Number(montantDue).toLocaleString("fr-FR")} FCFA.\n\n` +
     `Merci de préparer cette commission. Le paiement se fait par Orange Money au ${CONFIG.NUMERO_PAIEMENT}.\n\n` +
     `Merci de votre collaboration.`;
 }
