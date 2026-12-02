@@ -6150,20 +6150,7 @@ async function envoyerRappelCommissionSemaine(cle, affiche, montantDue, telephon
   const statut = document.getElementById("statutCommissionSemaine");
   if(statut && !sansStatut){ statut.style.color = "#666"; statut.textContent = `⏳ Envoi du rappel à ${affiche}...`; }
   try{
-    const tokenAdmin = await obtenirTokenAdmin();
-    const reponse = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/avertir-commission-samedi`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${tokenAdmin}`,
-      },
-      body: JSON.stringify({
-        message: messageRappelCommissionSemaine(affiche, montantDue),
-        telephone_boutique: telephone || null,
-      }),
-    });
-    const resultat = await reponse.json().catch(() => ({}));
-    if(!reponse.ok) throw new Error(resultat.error || `Échec de l'envoi (HTTP ${reponse.status})`);
+    const resultat = await posterRappelCommission(messageRappelCommissionSemaine(affiche, montantDue), telephone);
     if(statut && !sansStatut){ statut.style.color = "#ea580c"; statut.textContent = texteRetourRappelCommission(resultat, affiche); }
     return true;
   } catch(e){
@@ -6452,24 +6439,33 @@ function messageRappelCommission(affiche, montantDue){
     `Merci de votre collaboration.`;
 }
 
+/* Envoi d'un rappel de commission : code unique partagé par le panneau
+   « Commissions & rappels » et « Commissions de la semaine ».
+   Les deux panneaux ne diffèrent que par le texte du message et par
+   l'endroit où le résultat est affiché. */
+async function posterRappelCommission(message, telephone){
+  const tokenAdmin = await obtenirTokenAdmin();
+  const reponse = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/avertir-commission-samedi`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${tokenAdmin}`,
+    },
+    body: JSON.stringify({
+      message,
+      telephone_boutique: telephone || null,
+    }),
+  });
+  const resultat = await reponse.json().catch(() => ({}));
+  if(!reponse.ok) throw new Error(resultat.error || `Échec de l'envoi (HTTP ${reponse.status})`);
+  return resultat;
+}
+
 async function envoyerRappelCommissionBoutiquier(cle, affiche, montantDue, telephone){
   const statut = document.getElementById("statutRappelCommission");
   if(statut){ statut.style.color = "#666"; statut.textContent = `⏳ Envoi du rappel à ${affiche}...`; }
   try{
-    const tokenAdmin = await obtenirTokenAdmin();
-    const reponse = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/avertir-commission-samedi`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${tokenAdmin}`,
-      },
-      body: JSON.stringify({
-        message: messageRappelCommission(affiche, montantDue),
-        telephone_boutique: telephone || null,
-      }),
-    });
-    const resultat = await reponse.json().catch(() => ({}));
-    if(!reponse.ok) throw new Error(resultat.error || `Échec de l'envoi (HTTP ${reponse.status})`);
+    const resultat = await posterRappelCommission(messageRappelCommission(affiche, montantDue), telephone);
     const envoyes = typeof resultat.envoyes === "number" ? resultat.envoyes : 0;
     if(statut){ statut.style.color = "#ea580c"; statut.textContent = envoyes > 0
       ? `✅ Rappel envoyé à ${affiche} (notification reçue par son navigateur).`
