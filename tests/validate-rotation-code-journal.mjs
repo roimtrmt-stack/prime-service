@@ -18,7 +18,7 @@ assert.match(acces, /action === "regenerer-code"/);
 // pas servir d'autorisation pour invalider le code d'autrui.
 assert.match(
   acces,
-  /regenerer-code[\s\S]{0,600}?codeFourniValide\(auth\.ligne as Record<string, unknown>, body\.code\)/,
+  /regenerer-code[\s\S]{0,600}?verifierCodeBoutique\(/,
 );
 // Remplacement immédiat : une seule écriture, le nouveau code remplace l'ancien.
 assert.match(acces, /code_partage: code,/);

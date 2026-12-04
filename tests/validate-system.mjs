@@ -453,4 +453,21 @@ assert.match(commissionsSemaineMigration, /enable row level security/);
 assert.match(commissionsSemaineMigration, /create policy "Administrateur gere les paiements de commission"/);
 assert.match(commissionsSemaineMigration, /auth\.jwt\(\) ->> 'email'/);
 
+// RLS de la table parametres : lecture publique, écriture admin uniquement.
+const parametresMigration = await read("supabase/migrations/202612030002_parametres_rls_admin.sql");
+assert.match(parametresMigration, /alter table public\.parametres enable row level security/);
+assert.match(parametresMigration, /create policy "Lecture publique des parametres"[\s\S]{0,120}?for select/);
+assert.match(parametresMigration, /create policy "Administrateur gere les parametres"[\s\S]{0,160}?for all/);
+assert.match(parametresMigration, /auth\.jwt\(\) ->> 'email'/);
+assert.match(parametresMigration, /revoke insert, update, delete on public\.parametres from anon/);
+
+// Vitrine aléatoire de l'accueil : articles visibles dès l'entrée, boutiques
+// servies à tour de rôle, ordre retiré au hasard à chaque visite.
+assert.match(index, /id="blocVitrineAleatoire"/);
+assert.match(index, /id="grilleVitrineAleatoire"/);
+assert.match(index, /function articlesVitrineAleatoire\(/);
+assert.match(index, /function rendreVitrineAleatoire\(/);
+assert.match(index, /graineVitrine/);
+assert.match(index, /rendreVitrineAleatoire\(\);/);
+
 console.log("OK: frontend syntax, secure order path, push preserved, Orange SMS paths, owner-only inscription path, unreachable-shop control and Storage upload checks");

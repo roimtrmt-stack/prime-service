@@ -40,6 +40,11 @@ const DUREE_AFFICHAGE_CODE_MIN = 30; // le code affiché disparaît après 30 mi
 const RECUPERATION_ATTENTE_MIN = 60; // code de secours : une seule demande par heure
 const RECUPERATION_EXPIRE_MIN = 10;  // le code de secours vit 10 minutes
 const RECUPERATION_TENTATIVES_MAX = 5;
+const CODE_TENTATIVES_MAX = 5;       // 5 codes incorrects → verrou temporaire
+const VERROU_CODE_MIN = 15;          // durée du verrou (connexion possible après)
+const IP_FENETRE_MS = 10 * 60 * 1000;
+const IP_MAX_REQUETES = 120;         // requêtes par IP et par fenêtre
+const IP_MAX_ECHECS_CODE = 20;       // codes incorrects par IP et par fenêtre
 const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") || "";
 const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") || "";
 
@@ -74,6 +79,59 @@ function jsonResponse(req: Request, body: unknown, status = 200): Response {
 
 function text(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+/* =====================================================================
+   LIMITATION PAR IP
+
+   Même modèle que les autres Edge Functions : compteur en mémoire, par
+   isolate. Il freine les rafales et les essais de codes répétés depuis une
+   même adresse, sans jamais bloquer une boutique qui utilise normalement
+   son espace. L'IP réelle arrive par x-forwarded-for (Supabase).
+   ===================================================================== */
+const ipRequetes = new Map<string, { debut: number; nombre: number }>();
+const ipEchecsCode = new Map<string, { debut: number; nombre: number }>();
+
+function ipClient(req: Request): string {
+  const forwarded = req.headers.get("x-forwarded-for") || "";
+  const premiere = forwarded.split(",")[0].trim();
+  return premiere
+    || (req.headers.get("cf-connecting-ip") || "").trim()
+    || (req.headers.get("x-real-ip") || "").trim()
+    || "inconnue";
+}
+
+function compterDansFenetre(
+  memoire: Map<string, { debut: number; nombre: number }>,
+  cle: string,
+  maintenant: number,
+): number {
+  const courant = memoire.get(cle);
+  if (!courant || maintenant - courant.debut >= IP_FENETRE_MS) {
+    memoire.set(cle, { debut: maintenant, nombre: 1 });
+    // Nettoyage opportuniste : la mémoire ne grossit pas indéfiniment.
+    if (memoire.size > 5_000) {
+      for (const [ancienneCle, etat] of memoire) {
+        if (maintenant - etat.debut >= IP_FENETRE_MS) memoire.delete(ancienneCle);
+      }
+    }
+    return 1;
+  }
+  courant.nombre += 1;
+  return courant.nombre;
+}
+
+function ipTropDeRequetes(ip: string): boolean {
+  return compterDansFenetre(ipRequetes, ip, Date.now()) > IP_MAX_REQUETES;
+}
+
+function ipTropDEchecsCode(ip: string): boolean {
+  const etat = ipEchecsCode.get(ip);
+  return !!etat && Date.now() - etat.debut < IP_FENETRE_MS && etat.nombre >= IP_MAX_ECHECS_CODE;
+}
+
+function noterEchecCodeIp(ip: string): void {
+  compterDansFenetre(ipEchecsCode, ip, Date.now());
 }
 
 /* Même canonisation que le navigateur (cleBoutiqueCanonique) : minuscules
@@ -291,6 +349,161 @@ function codeFourniValide(ligne: Record<string, unknown>, code: unknown): boolea
 }
 
 /* =====================================================================
+   VERROU TEMPORAIRE APRÈS CODES INCORRECTS
+
+   Le compteur reste la colonne code_tentatives (déjà présente) : au 5e code
+   faux, l'accès est verrouillé pendant VERROU_CODE_MIN minutes. La fin du
+   verrou est datée pour qu'une connexion légitime redevienne possible après
+   le délai, sans réinitialisation manuelle. Un code correct remet le
+   compteur à zéro.
+   ===================================================================== */
+function verrouCodeActif(ligne: Record<string, unknown>): number {
+  const tentatives = Number(ligne.code_tentatives) || 0;
+  if (tentatives < CODE_TENTATIVES_MAX) return 0;
+  const fin = Date.parse(text(ligne.code_verrou_jusqua, 40));
+  if (!Number.isFinite(fin)) return 0;
+  const restant = fin - Date.now();
+  return restant > 0 ? Math.max(1, Math.ceil(restant / 60_000)) : 0;
+}
+
+async function enregistrerEchecCode(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  nomCle: string,
+  ligne: Record<string, unknown>,
+): Promise<{ tentatives: number; restants: number; verrouille: boolean }> {
+  let ligneCourante = ligne;
+  let tentativesLues = Number(ligneCourante.code_tentatives) || 0;
+
+  /* Incrément atomique : la mise à jour n'est acceptée que si le compteur
+     n'a pas bougé depuis la lecture. Des essais simultanés ne peuvent donc
+     pas écrire la même valeur et rester sous 5 : celui qui perd la course
+     relit le compteur réel puis retente. */
+  for (let essai = 0; essai < 3; essai++) {
+    const tentatives = tentativesLues + 1;
+    const maintenant = new Date();
+    const verrouille = tentatives >= CODE_TENTATIVES_MAX;
+    const champs: Record<string, unknown> = {
+      code_tentatives: tentatives,
+      maj_le: maintenant.toISOString(),
+    };
+    if (verrouille) {
+      champs.code_verrou_jusqua = new Date(
+        maintenant.getTime() + VERROU_CODE_MIN * 60_000,
+      ).toISOString();
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from("acces_boutiquiers")
+      .update(champs)
+      .eq("nom_cle", nomCle)
+      .eq("code_tentatives", tentativesLues)
+      .select("code_tentatives");
+
+    if (error) {
+      console.error("[code] enregistrement des essais impossible", error.message);
+      break;
+    }
+    if (data && data.length > 0) {
+      return {
+        tentatives,
+        restants: Math.max(0, CODE_TENTATIVES_MAX - tentatives),
+        verrouille,
+      };
+    }
+
+    // Un autre essai a déjà modifié le compteur : on relit la valeur réelle
+    // avant de retenter, pour ne perdre aucun échec.
+    const fraiche = await ligneAcces(supabaseAdmin, nomCle);
+    if (!fraiche) break;
+    ligneCourante = fraiche;
+    tentativesLues = Number(fraiche.code_tentatives) || 0;
+  }
+
+  const tentativesFinales = Number(ligneCourante.code_tentatives) || 0;
+  return {
+    tentatives: tentativesFinales,
+    restants: Math.max(0, CODE_TENTATIVES_MAX - tentativesFinales),
+    verrouille: tentativesFinales >= CODE_TENTATIVES_MAX,
+  };
+}
+
+/* Pour les gestes courants (consulter et modifier ses articles, son
+   pilotage, son journal), un appareil déjà enrôlé suffit : le titulaire n'a
+   plus à ressaisir le code à chaque visite. Si l'appareil n'est pas reconnu,
+   le code est exigé (et les essais faux comptent). Les gestes sensibles
+   (rotation du code, retrait d'appareil, e-mail de secours) restent sur
+   verifierCodeBoutique. */
+async function verifierAppareilOuCode(
+  req: Request,
+  supabaseAdmin: ReturnType<typeof createClient>,
+  auth: { nomCle: string; ligne: Record<string, unknown> },
+  body: Record<string, unknown>,
+  options: { message?: string } = {},
+): Promise<Response | null> {
+  const appareil = await appareilReconnu(supabaseAdmin, auth.nomCle, body.appareil);
+  if (appareil) return null;
+
+  // Jeton présent mais révoqué/expiré et aucun code saisi : on redemande le
+  // code sans compter d'essai raté. Sinon, le simple fait d'ouvrir la page
+  // depuis un ancien téléphone verrouillerait la boutique pour 15 minutes.
+  if (text(body.appareil, 200) && !text(body.code, 40)) {
+    return jsonResponse(req, {
+      error: "Appareil non reconnu — saisissez le code de la boutique.",
+      code_requis: true,
+      essais_restants: Math.max(0, CODE_TENTATIVES_MAX - (Number(auth.ligne.code_tentatives) || 0)),
+      verrou_actif: false,
+      minutes_restantes: 0,
+    }, 403);
+  }
+
+  return verifierCodeBoutique(req, supabaseAdmin, auth, body, options);
+}
+
+/* Vérifie le code d'une action protégée : renvoie null si le code est bon,
+   sinon la réponse d'erreur (verrou actif ou nouvel essai raté). */
+async function verifierCodeBoutique(
+  req: Request,
+  supabaseAdmin: ReturnType<typeof createClient>,
+  auth: { nomCle: string; ligne: Record<string, unknown> },
+  body: Record<string, unknown>,
+  options: { message?: string } = {},
+): Promise<Response | null> {
+  const minutesVerrou = verrouCodeActif(auth.ligne);
+  if (minutesVerrou > 0) {
+    return jsonResponse(req, {
+      error: `Trop d'essais incorrects — réessayez dans ${minutesVerrou} minute(s), ou demandez un nouveau code au titulaire.`,
+      verrou_actif: true,
+      minutes_restantes: minutesVerrou,
+    }, 429);
+  }
+
+  if (codeFourniValide(auth.ligne, body.code)) {
+    if ((Number(auth.ligne.code_tentatives) || 0) > 0) {
+      await supabaseAdmin
+        .from("acces_boutiquiers")
+        .update({ code_tentatives: 0, code_verrou_jusqua: null })
+        .eq("nom_cle", auth.nomCle);
+      auth.ligne.code_tentatives = 0;
+      auth.ligne.code_verrou_jusqua = null;
+    }
+    return null;
+  }
+
+  const echec = await enregistrerEchecCode(supabaseAdmin, auth.nomCle, auth.ligne);
+  auth.ligne.code_tentatives = echec.tentatives;
+  noterEchecCodeIp(ipClient(req));
+  return jsonResponse(req, {
+    error: echec.verrouille
+      ? `Trop d'essais incorrects — code verrouillé pendant ${VERROU_CODE_MIN} minutes.`
+      : options.message || "Code de la boutique incorrect.",
+    code_requis: true,
+    essais_restants: echec.restants,
+    verrou_actif: echec.verrouille,
+    minutes_restantes: echec.verrouille ? VERROU_CODE_MIN : 0,
+  }, 403);
+}
+
+/* =====================================================================
    PREUVE D'APPAREIL
 
    Le numéro de la boutique est PUBLIC (catalogue) : il ne peut donc pas
@@ -386,6 +599,21 @@ Deno.serve(async (req: Request) => {
     return jsonResponse(req, { error: "Configuration serveur incomplète" }, 500);
   }
 
+  // Limitation par IP, avant même de lire le corps de la requête.
+  const ip = ipClient(req);
+  if (ipTropDeRequetes(ip)) {
+    return jsonResponse(req, {
+      error: "Trop de demandes depuis cette adresse — réessayez dans quelques minutes.",
+      limite_atteinte: true,
+    }, 429);
+  }
+  if (ipTropDEchecsCode(ip)) {
+    return jsonResponse(req, {
+      error: "Trop de codes incorrects depuis cette adresse — réessayez dans quelques minutes.",
+      limite_atteinte: true,
+    }, 429);
+  }
+
   try {
     const body = await req.json() as Record<string, unknown>;
     const action = text(body.action, 40);
@@ -445,14 +673,22 @@ Deno.serve(async (req: Request) => {
       // enrôle cet appareil pour la suite). Le seul numéro public ne suffit
       // plus — c'était la faille : n'importe qui lisait le code 3 fois/jour.
       const appareil = await appareilReconnu(supabaseAdmin, auth.nomCle, body.appareil);
-      const codeSaisiValide = codeFourniValide(ligne, body.code);
       const premierCode = !text(ligne.code_partage, 12);
-      if (!appareil && !codeSaisiValide && !premierCode) {
-        return jsonResponse(req, {
-          error: "Cet appareil n'est pas autorisé : saisissez votre code actuel dans le champ, puis appuyez de nouveau sur « Donne mon code ».",
-          code_requis: true,
-          appareil_requis: true,
-        }, 403);
+      if (!appareil && !premierCode) {
+        if (!text(body.code, 12)) {
+          // Aucun code saisi : simple invitation, sans consommer d'essai.
+          return jsonResponse(req, {
+            error: "Cet appareil n'est pas autorisé : saisissez votre code actuel dans le champ, puis appuyez de nouveau sur « Donne mon code ».",
+            code_requis: true,
+            appareil_requis: true,
+          }, 403);
+        }
+        // Un code a été fourni : il passe par le même compteur que la
+        // connexion, sinon la limite de 5 essais serait contournable ici.
+        const refusCode = await verifierCodeBoutique(req, supabaseAdmin, auth, body, {
+          message: "Code de la boutique incorrect.",
+        });
+        if (refusCode) return refusCode;
       }
 
       const jour = jourUtc();
@@ -521,8 +757,11 @@ Deno.serve(async (req: Request) => {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
       const appareil = await appareilReconnu(supabaseAdmin, auth.nomCle, body.appareil);
-      if (!appareil && !codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
-        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
+      if (!appareil) {
+        // Sans appareil reconnu, le code est obligatoire : les essais faux
+        // comptent dans code_tentatives, comme pour la connexion.
+        const refusCode = await verifierCodeBoutique(req, supabaseAdmin, auth, body);
+        if (refusCode) return refusCode;
       }
       const { data, error } = await supabaseAdmin
         .from("appareils_boutique")
@@ -553,9 +792,8 @@ Deno.serve(async (req: Request) => {
     if (action === "revoquer-appareil") {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
-      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
-        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
-      }
+      const refusCode = await verifierCodeBoutique(req, supabaseAdmin, auth, body);
+      if (refusCode) return refusCode;
       const idAppareil = Number(body.id);
       if (!Number.isFinite(idAppareil) || idAppareil <= 0) {
         return jsonResponse(req, { error: "Appareil introuvable" }, 400);
@@ -746,6 +984,7 @@ Deno.serve(async (req: Request) => {
         .update({
           code_partage: code,
           code_tentatives: 0,
+          code_verrou_jusqua: null,
           code_revele_le: maintenant.toISOString(),
           code_visible_jusqua: visibleJusqua,
           code_revele_jour: jourUtc(),
@@ -791,12 +1030,10 @@ Deno.serve(async (req: Request) => {
     if (action === "regenerer-code") {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
-      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
-        return jsonResponse(req, {
-          error: "Code actuel incorrect — impossible de le régénérer depuis cet appareil.",
-          code_requis: true,
-        }, 403);
-      }
+      const refusCode = await verifierCodeBoutique(req, supabaseAdmin, auth, body, {
+        message: "Code actuel incorrect — impossible de le régénérer depuis cet appareil.",
+      });
+      if (refusCode) return refusCode;
       const code = genererCodePartage();
       const maintenant = new Date();
       const visibleJusqua = new Date(maintenant.getTime() + DUREE_AFFICHAGE_CODE_MIN * 60 * 1000).toISOString();
@@ -805,6 +1042,7 @@ Deno.serve(async (req: Request) => {
         .update({
           code_partage: code,
           code_tentatives: 0,
+          code_verrou_jusqua: null,
           // Le nouveau code est affiché aussitôt (30 min) : ce premier affichage
           // compte dans la limite de 3 par jour, et le compteur repart de 1.
           code_revele_le: maintenant.toISOString(),
@@ -845,22 +1083,10 @@ Deno.serve(async (req: Request) => {
     if (action === "connexion-boutique") {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
-      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
-        const essais = (Number((auth.ligne as Record<string, unknown>).code_tentatives) || 0) + 1;
-        await supabaseAdmin
-          .from("acces_boutiquiers")
-          .update({ code_tentatives: essais })
-          .eq("nom_cle", auth.nomCle);
-        return jsonResponse(req, {
-          error: essais >= 5
-            ? "Trop d'essais incorrects — demandez un nouveau code au titulaire."
-            : "Code de la boutique incorrect.",
-        }, 403);
-      }
-      await supabaseAdmin
-        .from("acces_boutiquiers")
-        .update({ code_tentatives: 0 })
-        .eq("nom_cle", auth.nomCle);
+      const refusCode = await verifierCodeBoutique(req, supabaseAdmin, auth, body, {
+        message: "Code de la boutique incorrect.",
+      });
+      if (refusCode) return refusCode;
       // Un gérant qui se connecte avec le code voit son appareil autorisé : il
       // pourra réafficher le code plus tard sans le ressaisir.
       const appareil = await appareilReconnu(supabaseAdmin, auth.nomCle, body.appareil);
@@ -890,9 +1116,8 @@ Deno.serve(async (req: Request) => {
     if (action === "email-secours") {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
-      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
-        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
-      }
+      const refusCode = await verifierCodeBoutique(req, supabaseAdmin, auth, body);
+      if (refusCode) return refusCode;
       const email = text(body.email, 120).toLowerCase();
       if (email && !EMAIL_VALIDE.test(email)) {
         return jsonResponse(req, { error: "Adresse e-mail invalide" }, 400);
@@ -926,9 +1151,8 @@ Deno.serve(async (req: Request) => {
     if (action === "mes-produits") {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
-      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
-        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
-      }
+      const refusCode = await verifierAppareilOuCode(req, supabaseAdmin, auth, body);
+      if (refusCode) return refusCode;
       const { data, error } = await supabaseAdmin
         .from("produits")
         .select("id, nom, prix, stock, image_url, categorie_id, sous_categorie_id, masque, telephone_boutique, nom_boutique")
@@ -977,9 +1201,8 @@ Deno.serve(async (req: Request) => {
     if (action === "pilotage-boutique") {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
-      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
-        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
-      }
+      const refusCode = await verifierAppareilOuCode(req, supabaseAdmin, auth, body);
+      if (refusCode) return refusCode;
 
       const maintenant = new Date();
       const debutJour = new Date(Date.UTC(
@@ -1071,9 +1294,8 @@ Deno.serve(async (req: Request) => {
       // authentifierBoutique (qui lit elle-même le catalogue).
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
-      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
-        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
-      }
+      const refusCode = await verifierAppareilOuCode(req, supabaseAdmin, auth, body);
+      if (refusCode) return refusCode;
 
       const { data: tous, error: erreurLecture } = await supabaseAdmin
         .from("produits")
@@ -1151,9 +1373,8 @@ Deno.serve(async (req: Request) => {
     if (action === "journal-articles") {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
-      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
-        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
-      }
+      const refusCode = await verifierAppareilOuCode(req, supabaseAdmin, auth, body);
+      if (refusCode) return refusCode;
       const limiteDemandee = Number(body.limite);
       const limite = Number.isFinite(limiteDemandee)
         ? Math.min(Math.max(Math.round(limiteDemandee), 1), 50)
@@ -1196,9 +1417,8 @@ Deno.serve(async (req: Request) => {
       if (!nomCle) return jsonResponse(req, { error: "Nom de boutique manquant" }, 400);
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
-      if (!codeFourniValide(auth.ligne as Record<string, unknown>, body.code)) {
-        return jsonResponse(req, { error: "Code de la boutique requis", code_requis: true }, 403);
-      }
+      const refusCode = await verifierAppareilOuCode(req, supabaseAdmin, auth, body);
+      if (refusCode) return refusCode;
 
       const { data: tous, error: erreurLecture } = await supabaseAdmin
         .from("produits")
@@ -1347,6 +1567,7 @@ Deno.serve(async (req: Request) => {
         .update({
           code_partage: code,
           code_tentatives: 0,
+          code_verrou_jusqua: null,
           code_revele_le: null,
           code_visible_jusqua: null,
           code_revele_jour: null,

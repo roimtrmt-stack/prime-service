@@ -199,7 +199,8 @@
     <div class="carte">
       <h2>🔑 Code de la boutique</h2>
       <p class="note" style="margin:0 0 12px;">
-        Le code protège vos prix, votre stock et vos articles. Saisissez-le pour continuer.
+        Cet appareil n'est pas encore autorisé. Saisissez le code <strong>une seule fois</strong> :
+        ensuite, vos articles s'ouvriront directement sur ce téléphone, sans redemander le code.
       </p>
       <label class="bloc" for="champCode">Code</label>
       <input id="champCode" class="champ" type="text" inputmode="text" autocapitalize="characters"
@@ -696,7 +697,10 @@
   /* ---------- Écran 3 : articles ---------- */
   function demarrer(){
     if(!session){ montrer("ecranAccueil"); return; }
-    if(!session.code){ afficherEcranCode(); return; }
+    // Appareil déjà autorisé : on entre directement pour modifier ses articles,
+    // sans redemander ni afficher le code. Le code n'est exigé que si cet
+    // appareil n'est pas encore reconnu.
+    if(!session.code && !lireJetonAppareil()){ afficherEcranCode(); return; }
     montrer("ecranArticles");
     document.getElementById("enteteBoutique").textContent = session.nom_affiche;
     document.getElementById("telMasque").textContent = session.telephone_masque || "—";
@@ -730,7 +734,7 @@
   }
 
   function chargerPilotage(silencieux){
-    if(!session || !session.code) return;
+    if(!session || (!session.code && !lireJetonAppareil())) return;
     if(!ecranArticlesAffiche()) return;
     if(pilotageEnCours) return;
     pilotageEnCours = true;
@@ -739,7 +743,8 @@
       action:"pilotage-boutique",
       nom_boutique: session.nom_affiche,
       telephone: session.telephone,
-      code: session.code
+      code: session.code || "",
+      appareil: lireJetonAppareil()
     })
       .then(function(resultat){
         document.getElementById("pilotageCommandes").textContent = String(Number(resultat.commandes_du_jour) || 0);
@@ -769,7 +774,8 @@
       action:"mes-produits",
       nom_boutique: session.nom_affiche,
       telephone: session.telephone,
-      code: session.code
+      code: session.code || "",
+      appareil: lireJetonAppareil()
     })
       .then(function(resultat){
         articles = resultat.produits || [];
@@ -882,7 +888,8 @@
       action:"modifier-produit",
       nom_boutique: session.nom_affiche,
       telephone: session.telephone,
-      code: session.code,
+      code: session.code || "",
+      appareil: lireJetonAppareil(),
       id: article.id,
       prix: prix
     };
@@ -921,7 +928,8 @@
       action:"supprimer-produit",
       nom_boutique: session.nom_affiche,
       telephone: session.telephone,
-      code: session.code,
+      code: session.code || "",
+      appareil: lireJetonAppareil(),
       id: article.id
     })
       .then(function(){
@@ -1029,12 +1037,13 @@
   /* ---------- Journal des modifications (prix et stock) ---------- */
   function chargerJournal(){
     var zone = document.getElementById("listeJournal");
-    if(!zone || !session || !session.code) return;
+    if(!zone || !session || (!session.code && !lireJetonAppareil())) return;
     appel({
       action:"journal-articles",
       nom_boutique: session.nom_affiche,
       telephone: session.telephone,
-      code: session.code,
+      code: session.code || "",
+      appareil: lireJetonAppareil(),
       limite: 20
     })
       .then(function(resultat){ dessinerJournal(resultat.entrees || []); })

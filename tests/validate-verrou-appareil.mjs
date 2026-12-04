@@ -25,23 +25,61 @@ assert.doesNotMatch(acces, /jeton_appareil|appareil_jeton/);
 
 // --- Révélation verrouillée -------------------------------------------------
 assert.match(acces, /const appareil = await appareilReconnu\(supabaseAdmin, auth\.nomCle, body\.appareil\)/);
-assert.match(acces, /const codeSaisiValide = codeFourniValide\(ligne, body\.code\)/);
+// Champ vide : invitation seulement, sans consommer d'essai. Un code fourni
+// mais faux, lui, passe par le compteur (assertion suivante).
+assert.match(acces, /if \(!text\(body\.code, 12\)\) \{[\s\S]{0,400}?appareil_requis: true/);
 assert.match(
   acces,
-  /if \(!appareil && !codeSaisiValide && !premierCode\) \{[\s\S]{0,400}?code_requis: true/,
+  /if \(!appareil && !premierCode\) \{[\s\S]{0,900}?verifierCodeBoutique\(/,
 );
+// Les codes faux sont aussi comptés via « appareils-boutique » quand aucun
+// appareil n'est reconnu : impossible de contourner la limite par cette action.
+assert.match(acces, /action === "appareils-boutique"[\s\S]{0,700}?verifierCodeBoutique\(/);
+// Incrément atomique : condition sur le compteur lu, puis relecture si la
+// mise à jour n'a modifié aucune ligne.
+assert.match(acces, /\.eq\("code_tentatives", tentativesLues\)/);
+assert.match(acces, /const fraiche = await ligneAcces\(/);
+assert.match(acces, /tentativesLues = Number\(fraiche\.code_tentatives\) \|\| 0/);
 assert.match(acces, /Cet appareil n'est pas autorisé/);
 // Un accès prouvé par le code enrôle l'appareil pour la suite.
 assert.match(acces, /if \(!appareil\) \{[\s\S]{0,220}?enrolerAppareil\(supabaseAdmin, auth\.nomCle, body\.appareil_nom\)/);
 // Une connexion de gérant avec le code autorise aussi son téléphone.
 assert.match(acces, /action === "connexion-boutique"[\s\S]{0,2600}?enrolerAppareil\(/);
 
+// --- Entrée sans code quand l'appareil est déjà enrôlé ---------------------
+assert.match(acces, /function verifierAppareilOuCode\(/);
+// Un ancien jeton révoqué sans code ne doit pas consommer un essai ni verrouiller.
+assert.match(acces, /Appareil non reconnu[\s\S]{0,220}?code_requis: true/);
+assert.match(acces, /!text\(body\.code, 40\)\) \{[\s\S]{0,300}?Appareil non reconnu[\s\S]{0,300}?return verifierCodeBoutique\(/);
+assert.match(acces, /action === "mes-produits"[\s\S]{0,300}?verifierAppareilOuCode\(/);
+assert.match(acces, /action === "modifier-produit"[\s\S]{0,900}?verifierAppareilOuCode\(/);
+assert.match(acces, /action === "journal-articles"[\s\S]{0,300}?verifierAppareilOuCode\(/);
+// Les gestes sensibles restent protégés par le code seul.
+assert.match(acces, /action === "regenerer-code"[\s\S]{0,500}?verifierCodeBoutique\(/);
+assert.match(page, /if\(!session\.code && !lireJetonAppareil\(\)\)\{ afficherEcranCode\(\); return; \}/);
+assert.match(page, /action:"mes-produits"[\s\S]{0,220}?appareil: lireJetonAppareil\(\)/);
+
 // --- Gestion des appareils --------------------------------------------------
 assert.match(acces, /action === "appareils-boutique"/);
 assert.match(acces, /action === "revoquer-appareil"/);
 assert.match(acces, /from\("appareils_boutique"\)[\s\S]{0,200}?is\("revoque_le", null\)/);
 // Retirer un appareil exige le code (un téléphone volé ne doit pas couper les autres).
-assert.match(acces, /action === "revoquer-appareil"[\s\S]{0,500}?codeFourniValide/);
+assert.match(acces, /action === "revoquer-appareil"[\s\S]{0,600}?verifierCodeBoutique\(/);
+
+// --- Verrou temporaire après 5 codes incorrects + limitation par IP ---------
+assert.match(acces, /const CODE_TENTATIVES_MAX = 5/);
+assert.match(acces, /function verrouCodeActif\(/);
+assert.match(acces, /function verifierCodeBoutique\(/);
+assert.match(acces, /champs\.code_verrou_jusqua = new Date\(/);
+assert.match(acces, /tentatives >= CODE_TENTATIVES_MAX/);
+assert.match(acces, /x-forwarded-for/);
+assert.match(acces, /IP_MAX_REQUETES/);
+assert.match(acces, /IP_MAX_ECHECS_CODE/);
+// La migration ajoute seulement la date de fin du verrou ; le compteur reste
+// la colonne code_tentatives déjà présente.
+const verrouMigration = await read("supabase/migrations/202612030001_verrou_tentatives_code.sql");
+assert.match(verrouMigration, /add column if not exists code_verrou_jusqua timestamptz/);
+assert.doesNotMatch(verrouMigration, /add column if not exists code_tentatives/);
 // Rotation et réinitialisation admin coupent les autres appareils.
 assert.match(acces, /await revoquerAppareils\(/);
 assert.match(acces, /action === "admin-reinitialiser-code"/);
