@@ -197,6 +197,33 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   margin:0 0 22px;
 }
 
+/* ===================== VITRINE ALÉATOIRE (ACCUEIL) ===================== */
+.section-vitrine-aleatoire{
+  margin:26px 0 10px;
+  padding:22px 16px 20px;
+  background:#fff7ed;
+  border:1px solid #fed7aa;
+  border-radius:20px;
+  box-shadow:0 8px 24px rgba(234,88,12,0.08);
+}
+.entete-vitrine-aleatoire{ text-align:center; }
+.entete-vitrine-aleatoire .badge-rayons{
+  background:#ffedd5;
+  border-color:#fdba74;
+  color:#c2410c;
+  margin-bottom:10px;
+}
+.titre-vitrine-aleatoire{
+  margin:0 0 6px;
+  font-size:21px;
+  color:#111827;
+}
+.soustitre-vitrine-aleatoire{
+  margin:0 0 20px;
+  color:#6b7280;
+  font-size:13.5px;
+}
+
 /* ===================== GRILLE CATEGORIES (ACCUEIL) ===================== */
 .grille-categories{
   display:grid;
@@ -273,31 +300,34 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
      (ex : « 177y4p177y4p177y ») gonflait sa colonne et rendait les
      cartes de la misma ligne inégales. minmax(0,1fr) garantit des
      colonnes parfaitement égales sur tous les appareils. */
-  grid-template-columns:repeat(5, minmax(0,1fr));
-  gap:22px; /* espacement demandé entre les articles */
+  grid-template-columns:repeat(4, minmax(0,1fr));
+  gap:24px; /* espacement demandé entre les articles */
   align-items:stretch; /* chaque carte occupe TOUTE la hauteur de sa ligne : les boutons restent alignés entre eux même si les titres ont des longueurs différentes */
 }
 
 .carte-produit{
-  border:1px solid var(--gris-bordure); /* contour grisâtre demandé */
-  border-radius:var(--rayon);
-  padding:14px;
+  border:1px solid #e5e8ee;
+  border-radius:16px;
+  padding:12px;
   display:flex;
   flex-direction:column;
   align-items:center;
   text-align:center;
   background:var(--blanc);
-  box-shadow:0 2px 10px rgba(0,0,0,0.04);
-  transition:box-shadow .15s ease, transform .15s ease;
+  box-shadow:0 4px 14px rgba(15,23,42,0.05);
+  transition:box-shadow .2s ease, transform .2s ease, border-color .2s ease;
+  overflow:hidden;
 }
 .carte-produit:hover{
-  box-shadow:0 6px 18px rgba(0,0,0,0.08);
-  transform:translateY(-2px);
+  box-shadow:0 14px 30px rgba(15,23,42,0.12);
+  transform:translateY(-3px);
+  border-color:#d7dfeb;
 }
 
 .carte-produit .zone-image{
   width:100%;
   aspect-ratio:1/1;
+  box-shadow:inset 0 0 0 1px rgba(15,23,42,0.04);
   /* Sans ceci, quand une carte est étirée ou compressée par la grille
      (téléphone, paysage...), l'image se rétrécit et perd son carré : les
      articles n'étaient plus égaux. L'image ne doit jamais se comprimer. */
@@ -313,7 +343,9 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   height:100%;
   object-fit:cover;
   display:block;
+  transition:transform .3s ease;
 }
+.carte-produit:hover .zone-image img{ transform:scale(1.045); }
 
 /* Anciennes applications web (WebView sans support de ratio CSS) :
    « aspect-ratio » est ignoré et chaque image reprenait sa taille
@@ -469,30 +501,41 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   margin-bottom:10px;
 }
 .carte-produit h4{
-  margin:4px 0;
-  font-size:14px;
-  min-height:36px;
+  margin:9px 0 7px;
+  font-size:15px;
+  line-height:1.35;
+  min-height:40px;
   /* Les mots très longs (liens, codes générés par IA) passent à la ligne
      au lieu d'élargir leur colonne. */
   overflow-wrap:anywhere;
   word-break:break-word;
+  display:-webkit-box;
+  -webkit-line-clamp:3;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
 }
 .carte-produit .prix{
-  font-weight:700;
-  color:var(--noir);
-  margin:4px 0 10px;
+  font-size:17px;
+  font-weight:800;
+  letter-spacing:-0.01em;
+  color:#0f172a;
+  margin:2px 0 12px;
 }
 
 .btn-ajouter{
   background:var(--bleu);
   color:var(--blanc);
   border:none;
-  padding:9px 14px;
-  border-radius:var(--rayon); /* rectangle à bords arrondis, comme demandé */
+  padding:11px 16px;
+  border-radius:10px;
   cursor:pointer;
-  font-weight:600;
+  font-weight:700;
+  font-size:14px;
   width:100%;
+  box-shadow:0 4px 10px rgba(37,99,235,0.20);
+  transition:background .15s ease, box-shadow .15s ease;
 }
+.btn-ajouter:hover{ box-shadow:0 6px 14px rgba(37,99,235,0.28); }
 .btn-ajouter:hover{ background:var(--bleu-hover); }
 
 /* Dans une carte produit, le bouton est toujours collé en bas de la carte
@@ -1153,6 +1196,45 @@ body.merci-client-verrouillee .btn-options{
   margin-top:16px;
 }
 
+/* ===================== VITRINE PUBLIQUE PAR BOUTIQUE ===================== */
+.bloc-partage-vitrine{
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:-4px auto 18px;
+}
+.btn-partager-whatsapp{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  background:#25d366;
+  color:#0b2e13;
+  border:none;
+  padding:12px 20px;
+  border-radius:999px;
+  font-weight:700;
+  font-size:14px;
+  cursor:pointer;
+  box-shadow:0 6px 16px rgba(37,211,102,0.28);
+}
+.btn-partager-whatsapp:hover{ background:#1ebe5b; }
+.btn-partager-qr{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  background:var(--blanc);
+  color:var(--noir);
+  border:1px solid var(--gris-bordure);
+  padding:12px 20px;
+  border-radius:999px;
+  font-weight:700;
+  font-size:14px;
+  cursor:pointer;
+  box-shadow:0 4px 12px rgba(15,23,42,0.06);
+}
+.btn-partager-qr:hover{ background:#f8fafc; }
+
 /* ===================== ADMIN : PAUSE DU SITE ===================== */
 .panneau-admin{
   background:var(--blanc);
@@ -1504,9 +1586,18 @@ body.merci-client-verrouillee .btn-options{
 
 /* ===================== NOM BOUTIQUE / STOCK SUR LES CARTES PRODUIT ===================== */
 .nom-boutique-produit{
+  display:inline-block;
+  max-width:100%;
   font-size:11.5px;
-  color:#777;
-  margin:0 0 2px;
+  font-weight:600;
+  color:#64748b;
+  background:#f1f5f9;
+  padding:3px 10px;
+  border-radius:999px;
+  margin:0 0 8px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
 }
 .stock-produit{
   font-size:11px;
@@ -1556,7 +1647,7 @@ body.merci-client-verrouillee .btn-options{
 @media (max-width: 900px){
   .grille-produits{ grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px; }
 }
-@media (max-width: 600px){
+@media (max-width: 640px){
   .grille-boutiques{ grid-template-columns:repeat(2, 1fr); gap:14px; }
   .grille-categories{
     display:flex;
@@ -1574,40 +1665,19 @@ body.merci-client-verrouillee .btn-options{
   .carte-categorie .icone{ font-size:24px; }
   .carte-categorie h3, .carte-boutique h3{ font-size:14px; }
   .carte-categorie p, .carte-boutique p{ font-size:12px; }
-  .grille-produits{ grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; }
-  .carte-produit{ padding:10px; }
+  .grille-produits{ grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; }
+  .carte-produit{ padding:9px; border-radius:14px; }
   .carte-produit .icone-produit{ font-size:34px; margin-bottom:8px; }
-  .carte-produit h4{ font-size:13px; min-height:32px; margin:4px 0; }
-  .carte-produit .prix{ font-size:13px; margin:4px 0 8px; }
-  .btn-ajouter{ padding:8px 6px; font-size:12.5px; }
+  .carte-produit h4{ font-size:13px; line-height:1.3; min-height:34px; margin:7px 0 5px; }
+  .carte-produit .prix{ font-size:15px; margin:2px 0 9px; }
+  .nom-boutique-produit{ font-size:10.5px; padding:2px 8px; margin-bottom:7px; }
+  .btn-ajouter{ padding:9px 6px; font-size:12.5px; }
   .header-right{ gap:6px; }
   .btn-retour{ padding:8px 10px; font-size:13px; }
   .hero h1{ font-size:23px; }
 }
 @media (max-width: 360px){
   .grille-produits{ grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
-}
-
-/* ===================== MODE PAYSAGE : 5 ARTICLES (CORRIGÉ) ===================== */
-@media (orientation: landscape) {
-  .grille-produits {
-    grid-template-columns: repeat(5, minmax(0,1fr)) !important;
-    gap: 12px;
-  }
-  .carte-produit {
-    padding: 10px;
-  }
-  .carte-produit h4 {
-    font-size: 13px;
-    min-height: 30px;
-  }
-  .carte-produit .prix {
-    font-size: 13px;
-  }
-  .btn-ajouter {
-    font-size: 12px;
-    padding: 6px 4px;
-  }
 }
 
 /* ===================== RECHERCHE RAPIDE ===================== */
@@ -1838,6 +1908,17 @@ window.addEventListener('orientationchange', function() {
       </div>
     </div>
 
+    <!-- Sélection aléatoire affichée dès l'entrée : chaque boutique est
+         servie à tour de rôle, aucune n'est mise en avant durablement. -->
+    <section class="section-vitrine-aleatoire" id="blocVitrineAleatoire" style="display:none;">
+      <div class="entete-vitrine-aleatoire">
+        <span class="badge-rayons">Sélection du jour</span>
+        <h2 class="titre-vitrine-aleatoire">Des articles à découvrir</h2>
+        <p class="soustitre-vitrine-aleatoire">Une sélection aléatoire de nos boutiques, renouvelée à chaque visite.</p>
+      </div>
+      <div class="grille-produits" id="grilleVitrineAleatoire"></div>
+    </section>
+
     <div class="section-categories">
       <span class="badge-rayons">Rayons &amp; Catalogues</span>
       <h2 class="titre-categories">Nos catégories de produits</h2>
@@ -1941,6 +2022,18 @@ window.addEventListener('orientationchange', function() {
   <!-- ===================== PRODUITS D'UNE BOUTIQUE ===================== -->
   <section id="vue-produits" class="vue" style="display:none;">
     <h2 id="titreProduits" class="titre-section"></h2>
+    <!-- Vitrine d'une boutique : partage direct sur WhatsApp pour que
+         chaque boutique devienne un canal d'acquisition. -->
+    <div id="blocPartageVitrine" class="bloc-partage-vitrine" style="display:none;">
+      <button type="button" class="btn-partager-whatsapp" onclick="partagerVitrineBoutiqueWhatsApp()">
+        <span aria-hidden="true">💬</span>
+        <span>Partager sur WhatsApp</span>
+      </button>
+      <button type="button" class="btn-partager-qr" onclick="partagerApplication()">
+        <span aria-hidden="true">📤</span>
+        <span>QR code / lien</span>
+      </button>
+    </div>
     <div class="grille-produits" id="grilleProduits">
       <!-- injecté par JS -->
     </div>
@@ -2862,12 +2955,54 @@ function piegerHistoriqueBoutique(){
   } catch(e){}
 }
 
+/* =====================================================================
+   VITRINE PUBLIQUE PAR BOUTIQUE
+   Chaque boutique possède une adresse dédiée (?boutique=Nom) qui ouvre
+   directement ses articles. Ce lien est partageable sur WhatsApp pour
+   transformer chaque boutique en canal d'acquisition.
+   ===================================================================== */
+function nomBoutiqueVitrineActive(){
+  const params = new URLSearchParams(window.location.search);
+  return (params.get("boutique") || params.get("b") || "").trim();
+}
+
+function urlVitrineBoutique(nomBoutique){
+  // Adresse propre : on retire « index.html » pour partager un lien lisible.
+  const chemin = window.location.pathname.replace(/index\.html?$/i, "");
+  const base = window.location.origin + (chemin || "/");
+  const nom = String(nomBoutique || "").trim();
+  return nom ? `${base}?boutique=${encodeURIComponent(nom)}` : base;
+}
+
+function textePartageVitrine(nomBoutique){
+  const nom = String(nomBoutique || "").trim();
+  if(!nom) return "Prime Service livre votre quotidien à domicile à Bamako 🚚 Découvrez le site :";
+  return `Découvrez la boutique « ${nom} » sur Prime Service 🛍️ Commandez directement ici :`;
+}
+
+function partagerSurWhatsApp(texte){
+  window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(texte), "_blank");
+}
+
+function partagerVitrineBoutiqueWhatsApp(){
+  const nom = nomBoutiqueVitrineActive();
+  partagerSurWhatsApp(`${textePartageVitrine(nom)} ${urlVitrineBoutique(nom)}`);
+}
+
 function afficherProduitsExclusiveBoutique(nomBoutique){
+  const nomVitrine = String(nomBoutique || "").trim();
+  // Adresse propre et partageable de la boutique, visible dans la barre
+  // d'adresse du client dès l'ouverture de la vitrine.
+  if(nomVitrine){
+    try{ history.replaceState(history.state, "", urlVitrineBoutique(nomVitrine)); } catch(e){}
+  }
   piegerHistoriqueBoutique();
   activerVerrouillageBoutiqueClient(nomBoutique);
   cacherToutesLesVues();
   document.getElementById("vue-produits").style.display = "block";
   document.getElementById("titreProduits").textContent = "🏪 Boutique — " + nomBoutique;
+  const blocPartageVitrine = document.getElementById("blocPartageVitrine");
+  if(blocPartageVitrine) blocPartageVitrine.style.display = "flex";
   
   const btnRetour = document.getElementById("btnRetour");
   if(btnRetour) btnRetour.style.display = "none"; // Empêche de sortir en arrière
@@ -2918,17 +3053,27 @@ function verifierBoutiqueUrlAuLancement(){
   return false;
 }
 
+function nomBoutiquePourPartageDepuisAccueil(){
+  return (localStorage.getItem("ps_boutique_nom") || "").trim() || nomBoutiqueVitrineActive();
+}
+
 function partagerLienClientDepuisAccueil(){
-  const nom = localStorage.getItem("ps_boutique_nom") || "";
-  const lien = "https://roimtrmt-stack.github.io/prime-service/?boutique=" + encodeURIComponent(nom.trim());
-  const msg = encodeURIComponent("Bonjour ! Voici le lien direct pour voir mes articles sur Prime Service et passer commande : " + lien);
-  window.open("https://api.whatsapp.com/send?text=" + msg, "_blank");
+  const nom = nomBoutiquePourPartageDepuisAccueil();
+  if(!nom){
+    alert("Publiez d'abord un article : le lien de votre boutique sera alors disponible.");
+    return;
+  }
+  partagerSurWhatsApp(`${textePartageVitrine(nom)} ${urlVitrineBoutique(nom)}`);
 }
 
 function copierLienClientDepuisAccueil(){
-  const nom = localStorage.getItem("ps_boutique_nom") || "";
-  const lien = "https://roimtrmt-stack.github.io/prime-service/?boutique=" + encodeURIComponent(nom.trim());
+  const nom = nomBoutiquePourPartageDepuisAccueil();
   const fb = document.getElementById("feedbackAccueilPartage");
+  if(!nom){
+    if(fb){ fb.style.color = "#dc2626"; fb.textContent = "Publiez d'abord un article pour obtenir le lien de votre boutique."; }
+    return;
+  }
+  const lien = urlVitrineBoutique(nom);
   navigator.clipboard.writeText(lien).then(() => {
     if(fb){ fb.style.color = "#ea580c"; fb.textContent = "✅ Lien copié ! Vous pouvez l'envoyer directement."; }
   const btnTxt = document.getElementById("texteBtnCopier");
@@ -2936,6 +3081,8 @@ function copierLienClientDepuisAccueil(){
     btnTxt.textContent = "Copié !";
     setTimeout(() => { btnTxt.textContent = "Copier le lien"; }, 3000);
   }
+  }).catch(() => {
+    if(fb){ fb.style.color = "#dc2626"; fb.textContent = "Copie impossible ici : appuyez sur le bouton Partager pour envoyer le lien."; }
   });
 }
 
@@ -3235,6 +3382,7 @@ function repartirProduitsParCle(data){
   });
   construireCategories();
   afficherBoutiquesPreferees();
+  rendreVitrineAleatoire();
 }
 function rafraichirVueEnCoursSiBesoin(){
   // Si le client est en train de regarder une sous-catégorie, on rafraîchit sa vue
@@ -3529,6 +3677,9 @@ function afficherProduits(idCategorie, idSousCategorie, changerVue = true, pouss
   document.getElementById("vue-produits").style.display = "block";
   const nomBoutique = cleBoutique ? String(cleBoutique).split("|")[0] : "";
   document.getElementById("titreProduits").textContent = nomBoutique ? `${sousCategorie.nom} — ${nomBoutique}` : sousCategorie.nom;
+  // Le partage WhatsApp est réservé à la vitrine dédiée d'une boutique.
+  const blocPartageVitrine = document.getElementById("blocPartageVitrine");
+  if(blocPartageVitrine) blocPartageVitrine.style.display = "none";
 
   const btnRetour = document.getElementById("btnRetour");
   btnRetour.style.display = "inline-block";
@@ -3615,6 +3766,105 @@ function construireCategories(){
     </div>`;
   }).join("");
   window.primeServiceAppReady = true;
+}
+
+/* =====================================================================
+   VITRINE ALÉATOIRE DE L'ACCUEIL
+
+   Dès l'ouverture du site, des articles sont affichés avant les rayons.
+   - À chaque visite, l'ordre est tiré au hasard (mais reste stable pendant
+     la visite : le passage du cache au réseau ne fait pas « sauter » la
+     sélection sous les yeux du client).
+   - Les boutiques sont servies à tour de rôle : une boutique n'obtient un
+     deuxième article que lorsque toutes les autres en ont eu un.
+   ===================================================================== */
+const LIMITE_VITRINE_ALEATOIRE = 12;
+const grainesVitrine = new Map();
+
+function graineVitrine(cle){
+  if(!grainesVitrine.has(cle)) grainesVitrine.set(cle, Math.random());
+  return grainesVitrine.get(cle);
+}
+
+function articlesVitrineAleatoire(limite = LIMITE_VITRINE_ALEATOIRE){
+  // Les boutiques suspendues par l'administration restent exclues.
+  const boutiquesBloquees = new Set(
+    boutiquesBloqueesEnCache().map(ligne => cleBoutiqueCanonique(ligne?.nom_boutique)),
+  );
+  const tous = articlesUniques().filter(p =>
+    p && p.id !== undefined && p.id !== null && !p.masque
+    && !boutiquesBloquees.has(cleBoutiqueCanonique(p.nom_boutique)));
+  if(tous.length === 0) return [];
+
+  // Regrouper par boutique : chaque boutique pèse autant qu'une autre.
+  const parBoutique = new Map();
+  tous.forEach((produit) => {
+    const cle = cleBoutiquePourProduit(produit) || "boutique-sans-nom";
+    if(!parBoutique.has(cle)) parBoutique.set(cle, []);
+    parBoutique.get(cle).push(produit);
+  });
+
+  // Ordre des boutiques tiré au hasard pour cette visite.
+  const boutiques = [...parBoutique.keys()]
+    .sort((a, b) => graineVitrine(`boutique:${a}`) - graineVitrine(`boutique:${b}`));
+
+  // Articles mélangés à l'intérieur de chaque boutique.
+  parBoutique.forEach((liste, cle) => {
+    liste.sort((a, b) =>
+      graineVitrine(`article:${cle}:${a.id}`) - graineVitrine(`article:${cle}:${b.id}`));
+  });
+
+  // Tour de rôle : un article par boutique, puis un deuxième, etc.
+  const selection = [];
+  for(let tour = 0; selection.length < limite; tour++){
+    let ajout = false;
+    for(const cle of boutiques){
+      const liste = parBoutique.get(cle);
+      if(tour >= liste.length) continue;
+      selection.push(liste[tour]);
+      ajout = true;
+      if(selection.length >= limite) break;
+    }
+    if(!ajout) break;
+  }
+  return selection;
+}
+
+function rendreVitrineAleatoire(){
+  const bloc = document.getElementById("blocVitrineAleatoire");
+  const grille = document.getElementById("grilleVitrineAleatoire");
+  if(!bloc || !grille) return;
+  // Le client arrivé sur la vitrine d'une boutique reste sur cette boutique.
+  if(estClientVerrouilleSurBoutique() || nomBoutiqueVitrineActive()){
+    bloc.style.display = "none";
+    return;
+  }
+  const selection = articlesVitrineAleatoire();
+  if(selection.length === 0){
+    grille.innerHTML = "";
+    bloc.style.display = "none";
+    return;
+  }
+  grille.innerHTML = selection.map((p) => {
+    const imageUrl = urlImageSecurisee(p.image_url);
+    const nomAffiche = nomProduitAffichable(p.nom);
+    const nomBoutique = nomBoutiqueAffichable(p.nom_boutique);
+    return `
+      <div class="carte-produit">
+        <div class="zone-image" ${imageUrl ? `onclick="ouvrirImageEnGrand(${echapperPourOnclick(imageUrl)}, ${echapperPourOnclick(nomAffiche)})"` : ""}>
+          ${imageUrl
+            ? `<img src="${echapperHtml(imageUrl)}" alt="${echapperHtml(nomAffiche)}" loading="lazy" decoding="async" onerror="this.closest('.zone-image').innerHTML='<span class=\\'icone-produit\\'>📦</span>'">`
+            : `<span class="icone-produit">📦</span>`}
+        </div>
+        <h4>${echapperHtml(nomAffiche)}</h4>
+        <p class="nom-boutique-produit">🏪 ${echapperHtml(nomBoutique)}</p>
+        <div class="prix">${Number(p.prix).toLocaleString("fr-FR")} FCFA</div>
+        <button class="btn-ajouter" onclick="ajouterAuPanier(${JSON.stringify(p.id)}, event)">
+          Ajouter au panier
+        </button>
+      </div>`;
+  }).join("");
+  bloc.style.display = "block";
 }
 
 /* =====================================================================
@@ -7178,8 +7428,16 @@ async function sauvegarderCategoriesMasquees(){
 }
 
 function partagerApplication(){
-  const lien = window.location.origin + window.location.pathname;
+  const nomBoutique = nomBoutiqueVitrineActive();
+  const lien = urlVitrineBoutique(nomBoutique);
   if(document.getElementById("modalePartage")) return;
+
+  const titre = nomBoutique
+    ? "📤 Partager cette boutique"
+    : "📤 Partager Prime Service";
+  const intro = nomBoutique
+    ? `Faites scanner ce code pour ouvrir la boutique « ${echapperHtml(nomBoutique)} » :`
+    : "Faites scanner ce code (marche même sans forfait, juste la caméra) :";
 
   const modale = document.createElement("div");
   modale.id = "modalePartage";
@@ -7187,13 +7445,14 @@ function partagerApplication(){
   modale.style.display = "flex";
   modale.innerHTML = `
     <div class="modale-contenu">
-      <h3 style="margin-top:0;">📤 Partager Prime Service</h3>
-      <p style="font-size:13px;color:#666;">Faites scanner ce code (marche même sans forfait, juste la caméra) :</p>
+      <h3 style="margin-top:0;">${titre}</h3>
+      <p style="font-size:13px;color:#666;">${intro}</p>
       <div id="qrCodePartage" class="qr-code-partage"></div>
-      <p style="font-size:12.5px;color:#666;margin:14px 0 4px;">Ou partagez ce lien directement :</p>
-      <input type="text" class="champ" id="champLienPartageModale" value="${lien}" readonly>
-      <button class="btn-principal" style="margin-top:14px;" onclick="partagerViaApplications('${lien}')">
-        📲 Partager via une application
+      <button class="btn-principal" style="margin-top:14px;background:#25d366;color:#0b2e13;" onclick="partagerLienCourantViaWhatsApp()">
+        💬 Partager sur WhatsApp
+      </button>
+      <button id="btnCopierLienPartage" class="btn-principal" style="margin-top:10px;background:#f1f5f9;color:#0f172a;border:1px solid #e2e8f0;" onclick="copierLienPartage()">
+        📋 Copier le lien
       </button>
       <button class="btn-retour-lien" onclick="document.getElementById('modalePartage').remove()">Fermer</button>
     </div>
@@ -7210,14 +7469,54 @@ function partagerApplication(){
     document.getElementById("qrCodePartage").textContent = "QR code indisponible pour le moment (nécessite une connexion la première fois).";
   }
 
-  const champ = document.getElementById("champLienPartageModale");
-  champ.addEventListener("click", () => champ.select());
 }
 
-async function partagerViaApplications(lien){
+async function copierLienPartage(){
+  const lien = urlVitrineBoutique(nomBoutiqueVitrineActive());
+  const bouton = document.getElementById("btnCopierLienPartage");
+  const ancienTexte = bouton ? bouton.textContent : "";
+
+  const confirmer = () => {
+    if(!bouton) return;
+    bouton.textContent = "✅ Lien copié";
+    setTimeout(() => { bouton.textContent = ancienTexte; }, 1800);
+  };
+
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(lien);
+    } else {
+      // Repli pour les navigateurs intégrés (WhatsApp, TikTok…) où
+      // l'API presse-papiers moderne est parfois refusée.
+      const zone = document.createElement("textarea");
+      zone.value = lien;
+      zone.setAttribute("readonly", "");
+      zone.style.position = "fixed";
+      zone.style.opacity = "0";
+      document.body.appendChild(zone);
+      zone.select();
+      const copie = document.execCommand("copy");
+      zone.remove();
+      if(!copie) throw new Error("Copie refusée par le navigateur");
+    }
+    confirmer();
+  } catch(erreur){
+    console.error("Copie du lien impossible :", erreur);
+    window.prompt("Copiez ce lien :", lien);
+  }
+}
+
+function partagerLienCourantViaWhatsApp(){
+  const nom = nomBoutiqueVitrineActive();
+  partagerSurWhatsApp(`${textePartageVitrine(nom)} ${urlVitrineBoutique(nom)}`);
+}
+
+async function partagerViaApplications(lienForce){
+  const nomBoutique = nomBoutiqueVitrineActive();
+  const lien = lienForce || urlVitrineBoutique(nomBoutique);
   const donnees = {
-    title: "Prime Service",
-    text: "Prime Service livre votre quotidien à domicile à Bamako 🚚 Découvrez le site :",
+    title: nomBoutique ? `${nomBoutique} — Prime Service` : "Prime Service",
+    text: textePartageVitrine(nomBoutique),
     url: lien,
   };
 
