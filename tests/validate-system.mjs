@@ -470,4 +470,23 @@ assert.match(index, /function rendreVitrineAleatoire\(/);
 assert.match(index, /graineVitrine/);
 assert.match(index, /rendreVitrineAleatoire\(\);/);
 
-console.log("OK: frontend syntax, secure order path, push preserved, Orange SMS paths, owner-only inscription path, unreachable-shop control and Storage upload checks");
+// Statut des commandes : seule une vente livrée génère une commission due.
+const statutMigration = await read("supabase/migrations/202612050002_statut_commandes.sql");
+const commissionBoutiqueFunction = await read("supabase/functions/commission-boutique/index.ts");
+const relanceCommissionsFunction = await read("supabase/functions/relancer-commissions/index.ts");
+const accesBoutiquierFunction = await read("supabase/functions/acces-boutiquier/index.ts");
+const articlesBoutiquePage = await read("mes-articles.html");
+assert.match(statutMigration, /add column if not exists statut text not null default 'a_livrer'/);
+assert.match(statutMigration, /check \(statut in \('a_livrer', 'livree', 'annulee'\)\)/);
+assert.match(statutMigration, /for update\s+to authenticated/);
+assert.match(statutMigration, /auth\.jwt\(\) ->> 'email'/);
+assert.match(index, /function changerStatutCommande\(/);
+assert.match(index, /changerStatutCommande\(\$\{idJs\}, this\.value\)/);
+assert.match(index, /String\(cmd\?\.statut \|\| ""\) !== "livree"/);
+assert.match(index, /String\(cmd\.statut \|\| ""\) !== "livree"/);
+assert.match(commissionBoutiqueFunction, /\.eq\("statut", "livree"\)/);
+assert.match(relanceCommissionsFunction, /\.eq\("statut", "livree"\)/);
+assert.match(accesBoutiquierFunction, /String\(commande\.statut \|\| ""\) !== "livree"/);
+assert.match(articlesBoutiquePage, /commandes livrées/i);
+
+console.log("OK: frontend syntax, secure order path, push preserved, Orange SMS paths, owner-only inscription path, unreachable-shop control, order status commission rule and Storage upload checks");

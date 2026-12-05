@@ -5,7 +5,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
    Le lien contient un jeton signé (HMAC) : il ne fonctionne que pour la
    boutique concernée et ne révèle ni numéro ni identifiant technique.
-   Le calcul part des VRAIES commandes de la semaine (lundi → aujourd'hui) :
+   Le calcul part des VRAIES commandes de la semaine (lundi → aujourd'hui),
+   et UNIQUEMENT des commandes livrées : une vente non livrée ou annulée ne
+   doit pas être facturée.
    - quantités vendues : somme des quantités des articles de la boutique ;
    - commission : somme des commissions réellement dues, par jour.
    ===================================================================== */
@@ -177,6 +179,7 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await supabaseAdmin
       .from("commandes")
       .select("created_at, articles")
+      .eq("statut", "livree")
       .gte("created_at", debut.toISOString())
       .order("created_at", { ascending: true })
       .limit(5_000);

@@ -181,7 +181,8 @@ async function lireCommandes(
   for (let depart = 0; depart < TAILLE_LOT * 8; depart += TAILLE_LOT) {
     const { data, error } = await supabase
       .from("commandes")
-      .select("created_at, articles")
+      .select("created_at, articles, statut")
+      .eq("statut", "livree")
       .gte("created_at", depuis.toISOString())
       .order("created_at", { ascending: false })
       .range(depart, depart + TAILLE_LOT - 1);
