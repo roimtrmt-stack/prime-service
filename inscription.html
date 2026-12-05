@@ -1845,6 +1845,38 @@ async function traiterEtPublierArticle(articleData, nomBoutiquier, nomBoutique, 
   };
 }
 
+// --- 4 bis. CANAL D'ALERTE AVANT PUBLICATION ---
+// Le trigger serveur « produits_verifier_canal_boutique » refuse un nouvel
+// article si la boutique n'a ni abonnement push ni e-mail de secours. Le canal
+// capturé dans ce formulaire n'était enregistré qu'APRÈS les articles : une
+// boutique qui publiait pour la première fois était donc toujours refusée.
+// Ce pré-enregistrement (même fonction Edge, mode « canal_seulement ») rend la
+// boutique joignable avant la première insertion. Non bloquant : si l'appel
+// échoue, l'insertion affichera le message serveur habituel.
+async function enregistrerCanalAvantPublication(nomBoutique, telephone){
+  if(!telephone) return;
+  try{
+    const donneesCanal = new FormData();
+    donneesCanal.append("canal_seulement", "1");
+    donneesCanal.append("telephone_boutique", telephone);
+    donneesCanal.append("nom_boutique", nomBoutique);
+    donneesCanal.append("mode_notification", modeNotificationInscription);
+    if(emailValideInscription(emailNotificationInscription)){
+      donneesCanal.append("email_notification", emailNotificationInscription);
+    }
+    if(abonnementPushInscriptionCapture){
+      donneesCanal.append("push_subscription", JSON.stringify(abonnementPushInscriptionCapture));
+    }
+    await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/envoyer-inscription`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${CONFIG.SUPABASE_ANON_KEY}` },
+      body: donneesCanal
+    });
+  }catch(errCanal){
+    console.warn("Canal d'alerte non pré-enregistré :", errCanal);
+  }
+}
+
 // --- 5. ENVOI FINAL (Boucle pour plusieurs articles) ---
 async function envoyerSoumission(event){
   event.preventDefault();
@@ -1920,6 +1952,10 @@ async function envoyerSoumission(event){
   statut.style.color = "#555";
   const totalSoumis = photosAjoutees.length;
   statut.textContent = `⏳ Envoi de ${totalSoumis} article(s) en cours...`;
+
+  // La boutique doit être joignable AVANT la première insertion, sinon le
+  // trigger serveur refuse chaque article (même avec le push autorisé ici).
+  await enregistrerCanalAvantPublication(nomBoutique, telephone);
 
   try {
     // 🛡️ Chaque photo est publiée une seule fois et reçoit sa propre ligne.

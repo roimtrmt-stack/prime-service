@@ -140,6 +140,36 @@ Deno.serve(async (req: Request) => {
 
   try {
     const formData = await req.formData();
+
+    // Pré-enregistrement du canal d'alerte, demandé par inscription.html AVANT
+    // la publication des articles : le trigger produits_verifier_canal_boutique
+    // refuse un nouvel article tant que la boutique n'a ni appareil push ni
+    // e-mail de secours. Sans ce mode, la toute première publication d'une
+    // boutique était toujours refusée (le canal n'était enregistré qu'après).
+    if (formData.get("canal_seulement") === "1") {
+      const telephoneCanal = text(formData.get("telephone_boutique"), 24);
+      const nomBoutiqueCanal = text(formData.get("nom_boutique"), 120);
+      const modeCanal = text(formData.get("mode_notification"), 20);
+      const emailCanal = text(formData.get("email_notification"), 160);
+      let abonnementCanal: Record<string, unknown> | null = null;
+      const brutCanal = formData.get("push_subscription");
+      if (typeof brutCanal === "string" && brutCanal.length <= 4_000) {
+        try {
+          const parse = JSON.parse(brutCanal);
+          if (validPushSubscription(parse)) abonnementCanal = parse;
+        } catch {
+          // Abonnement illisible : ignoré, l'e-mail de secours suffira.
+        }
+      }
+      if (abonnementCanal && telephoneCanal) {
+        await lierAbonnementPush(telephoneCanal, abonnementCanal);
+      }
+      if (telephoneCanal) {
+        await enregistrerPreferenceNotification(telephoneCanal, nomBoutiqueCanal, modeCanal, emailCanal);
+      }
+      return jsonResponse(req, { success: true, canal: true });
+    }
+
     const rawPayload = formData.get("payload_json");
     if (typeof rawPayload !== "string") return jsonResponse(req, { error: "Métadonnées manquantes" }, 400);
     const payload = JSON.parse(rawPayload) as { content?: unknown; embeds?: unknown };
