@@ -1011,7 +1011,7 @@ button, a, input, select, textarea, .carte-produit, .btn-ajouter, .btn-action, .
       </div>
     </div>
 
-    <form id="formInscription" class="carte-formulaire" onsubmit="return envoyerSoumission(event)">
+    <form id="formInscription" class="carte-formulaire" novalidate onsubmit="return envoyerSoumission(event)">
 
       <label class="label">Vos photos d'articles (une photo = un article)</label>
       <p class="texte-info-conditions" style="margin:6px 0 10px;">Vous pouvez sélectionner plusieurs photos en une seule fois.</p>
@@ -1878,6 +1878,10 @@ async function enregistrerCanalAvantPublication(nomBoutique, telephone){
 }
 
 // --- 5. ENVOI FINAL (Boucle pour plusieurs articles) ---
+// Formulaire en « novalidate » : la validation native du navigateur arrête la
+// soumission sans rien afficher quand un champ obligatoire échoue (bulle hors
+// écran, champ masqué, numéro au format inattendu). Toutes les vérifications
+// sont donc faites ici, avec un message visible sous le bouton.
 async function envoyerSoumission(event){
   event.preventDefault();
   const nom = document.getElementById("nomSoumissionnaire").value.trim();
