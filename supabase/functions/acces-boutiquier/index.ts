@@ -1216,7 +1216,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: commandes, error: erreurCommandes } = await supabaseAdmin
         .from("commandes")
-        .select("id, created_at, articles, statut")
+        .select("id, created_at, articles")
         .gte("created_at", depuis.toISOString())
         .order("created_at", { ascending: false })
         .limit(2_000);
@@ -1243,13 +1243,11 @@ Deno.serve(async (req: Request) => {
           commissionCommande += Math.max(0, Math.round(Number(article?.commission) || 0)) * quantite;
         }
         if (caCommande <= 0) continue;
-        const estDuJour = quand.getTime() >= debutJour.getTime();
-        // « Commandes du jour » = activité à préparer, livrée ou non.
-        if (estDuJour) commandesJour += 1;
-        // Chiffre d'affaires et commission : uniquement les ventes livrées.
-        if (String(commande.statut || "") !== "livree") continue;
         parSemaine.set(jourSemaine, (parSemaine.get(jourSemaine) || 0) + commissionCommande);
-        if (estDuJour) caJour += caCommande;
+        if (quand.getTime() >= debutJour.getTime()) {
+          commandesJour += 1;
+          caJour += caCommande;
+        }
       }
 
       const { data: paiements } = await supabaseAdmin
