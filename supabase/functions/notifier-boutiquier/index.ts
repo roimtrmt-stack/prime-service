@@ -85,7 +85,9 @@ async function sendPush(
       badge: `${SITE_ORIGIN}/icon-192.png`,
       // Photo du premier article : grande image de la notification Chrome.
       image: imageArticle || undefined,
-      tag: `prime-service-${token}`,
+      // Un tag distinct par tentative : chaque rappel s'empile dans le centre de
+      // notifications au lieu de remplacer le précédent.
+      tag: `prime-service-${token}-t${attempt}`,
       renotify: true,
       requireInteraction: attempt >= 2,
       vibrate: attempt >= 3 ? [300, 100, 300, 100, 600] : [200, 100, 200],
