@@ -1934,6 +1934,9 @@ async function envoyerSoumission(event){
     const saisieEmail = champEmail ? champEmail.value.trim() : "";
     if(emailValideInscription(saisieEmail)){
       emailNotificationInscription = saisieEmail;
+      // Sans appareil push, l'e-mail est LE canal : sans ce basculement, la
+      // préférence resterait en « webpush » et aucune alerte ne partirait.
+      modeNotificationInscription = "email";
     } else {
       afficherSecoursEmailInscription();
       const zoneEmail = document.getElementById("zoneEmailInscription");
@@ -1946,6 +1949,12 @@ async function envoyerSoumission(event){
       }
       return false;
     }
+  }
+
+  // Cohérence du mode : sans appareil push, l'e-mail (saisi ici ou retrouvé
+  // dans la mémoire du téléphone) est le canal réellement utilisé.
+  if(!abonnementPushInscriptionCapture && emailValideInscription(emailNotificationInscription)){
+    modeNotificationInscription = "email";
   }
 
   // Vérification de tous les champs

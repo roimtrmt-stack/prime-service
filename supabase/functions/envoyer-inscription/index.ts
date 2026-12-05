@@ -73,14 +73,17 @@ async function enregistrerPreferenceNotification(
   nomBoutique: string,
   mode: string,
   email: string,
+  pushDisponible = true,
 ): Promise<void> {
   try {
     if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return;
     const digits = telephone.replace(/\D/g, "").replace(/^223/, "").slice(-8);
     if (digits.length !== 8) return;
-    // Filet de sécurité : le mode « email » n'est retenu que si une adresse
-    // valide existe, sinon la boutique n'aurait aucun canal de notification.
-    const modeNotification = mode === "email" && emailValide(email) ? "email" : "webpush";
+    // Le mode « e-mail » est retenu si le boutiquier l'a choisi, mais aussi
+    // dès qu'une adresse valide existe sans abonnement push : sinon la
+    // préférence resterait en « webpush » alors qu'aucun appareil de la
+    // boutique ne peut recevoir les alertes, et aucune commande ne partirait.
+    const modeNotification = emailValide(email) && (!pushDisponible || mode === "email") ? "email" : "webpush";
     const emailNotification = emailValide(email) ? email.trim().toLowerCase().slice(0, 160) : null;
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const { error } = await supabase.from("preferences_notification").upsert({
@@ -165,7 +168,13 @@ Deno.serve(async (req: Request) => {
         await lierAbonnementPush(telephoneCanal, abonnementCanal);
       }
       if (telephoneCanal) {
-        await enregistrerPreferenceNotification(telephoneCanal, nomBoutiqueCanal, modeCanal, emailCanal);
+        await enregistrerPreferenceNotification(
+          telephoneCanal,
+          nomBoutiqueCanal,
+          modeCanal,
+          emailCanal,
+          Boolean(abonnementCanal),
+        );
       }
       return jsonResponse(req, { success: true, canal: true });
     }
@@ -245,6 +254,7 @@ Deno.serve(async (req: Request) => {
         nomBoutiqueInscription,
         modeNotificationBoutique,
         emailNotificationBoutique,
+        Boolean(pushSubscription),
       );
     }
 
