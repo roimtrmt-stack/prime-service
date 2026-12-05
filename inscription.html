@@ -1922,12 +1922,14 @@ async function envoyerSoumission(event){
   // notification ne doit jamais empêcher la publication des articles.
   await activerNotifCommandeInscription();
 
-  // Repli e-mail : recommandé, mais JAMAIS bloquant. Depuis un appareil inconnu
-  // (nouveau téléphone, navigateur sans notifications) la boutique doit pouvoir
-  // publier quand même ; elle pourra ajouter un e-mail plus tard depuis
-  // « Mes articles ». Les boutiques sans canal restent signalées par le
-  // contrôle quotidien « boutiques injoignables ».
-  if(!abonnementPushInscriptionCapture && modeNotificationInscription === "email" && !emailValideInscription(emailNotificationInscription)){
+  // Capter un moyen de recevoir les commandes est OBLIGATOIRE. La publication
+  // reste ouverte à toutes les boutiques (le serveur ne bloque plus), mais une
+  // demande ne part pas si la boutique ne pourrait recevoir aucune alerte :
+  // sans appareil push (permission refusée, navigateur incompatible, appareil
+  // inconnu), l'e-mail de secours est le seul canal et doit être saisi ici.
+  // La vérification ne dépend pas du mode choisi : si l'abonnement push n'a pas
+  // abouti, l'e-mail est exigé quelle que soit la raison de l'échec.
+  if(!abonnementPushInscriptionCapture && !emailValideInscription(emailNotificationInscription)){
     const champEmail = document.getElementById("champEmailInscription");
     const saisieEmail = champEmail ? champEmail.value.trim() : "";
     if(emailValideInscription(saisieEmail)){
@@ -1936,8 +1938,13 @@ async function envoyerSoumission(event){
       afficherSecoursEmailInscription();
       const zoneEmail = document.getElementById("zoneEmailInscription");
       if(zoneEmail) zoneEmail.style.display = "block";
-      statut.style.color = "#b45309";
-      statut.textContent = "⚠️ Sans notifications ni e-mail, vous ne serez pas prévenu des commandes. Vous pouvez publier maintenant et ajouter un e-mail plus tard depuis « Mes articles ».";
+      statut.style.color = "#dc2626";
+      statut.textContent = "⚠️ Indiquez une adresse e-mail valide : les notifications n'ont pas pu être activées sur cet appareil, et sans e-mail vous ne recevriez aucune commande.";
+      if(champEmail){
+        champEmail.focus();
+        champEmail.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      return false;
     }
   }
 
