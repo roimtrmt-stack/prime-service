@@ -1918,10 +1918,11 @@ async function envoyerSoumission(event){
   // notification ne doit jamais empêcher la publication des articles.
   await activerNotifCommandeInscription();
 
-  // Repli e-mail obligatoire : si aucun abonnement push n'a pu être créé, le mode
-  // « email » est choisi mais l'adresse doit exister, sinon la boutique ne
-  // recevrait plus rien du tout. On récupère la saisie éventuelle, sinon on
-  // rouvre le panneau et on bloque l'envoi.
+  // Repli e-mail : recommandé, mais JAMAIS bloquant. Depuis un appareil inconnu
+  // (nouveau téléphone, navigateur sans notifications) la boutique doit pouvoir
+  // publier quand même ; elle pourra ajouter un e-mail plus tard depuis
+  // « Mes articles ». Les boutiques sans canal restent signalées par le
+  // contrôle quotidien « boutiques injoignables ».
   if(!abonnementPushInscriptionCapture && modeNotificationInscription === "email" && !emailValideInscription(emailNotificationInscription)){
     const champEmail = document.getElementById("champEmailInscription");
     const saisieEmail = champEmail ? champEmail.value.trim() : "";
@@ -1931,10 +1932,8 @@ async function envoyerSoumission(event){
       afficherSecoursEmailInscription();
       const zoneEmail = document.getElementById("zoneEmailInscription");
       if(zoneEmail) zoneEmail.style.display = "block";
-      statut.style.color = "#dc2626";
-      statut.textContent = "⚠️ Les notifications instantanées ne sont pas possibles sur cet appareil : saisissez votre adresse e-mail (ou installez Firefox) puis renvoyez.";
-      if(champEmail) champEmail.focus();
-      return false;
+      statut.style.color = "#b45309";
+      statut.textContent = "⚠️ Sans notifications ni e-mail, vous ne serez pas prévenu des commandes. Vous pouvez publier maintenant et ajouter un e-mail plus tard depuis « Mes articles ».";
     }
   }
 
