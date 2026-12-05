@@ -279,7 +279,7 @@ main{ max-width:1200px; margin:0 auto; padding:20px 16px 60px; }
   -webkit-text-size-adjust:100%;
 }
 .statut-position{ font-size:13px; color:#666; margin:4px 0 0; }
-.statut-envoi{ font-size:14px; margin-top:10px; font-weight:600; }
+.statut-envoi{ font-size:14px; margin-top:10px; font-weight:600; white-space:pre-line; }
 
 /* ===================== ESPACE VENDEUR ===================== */
 .cadre-photo{
@@ -1996,11 +1996,23 @@ async function envoyerSoumission(event){
     if(echecs > 0){
       bouton.disabled = false;
       statut.style.color = "#dc2626";
-      const referencesEchecs = erreursArticles.map((erreur) => `#${erreur.id}`).join(", ");
       const idsEchecs = new Set(erreursArticles.map((erreur) => erreur.id));
       photosAjoutees = photosAjoutees.filter((photo) => idsEchecs.has(photo.id));
       redessinerPhotos();
-      statut.textContent = `❌ ${echecs}/${totalSoumis} article(s) n'ont pas pu être enregistré(s) (${referencesEchecs}). Les articles réussis ont été conservés ; corrigez seulement ceux-ci puis réessayez. Aucun message d'inscription ne sera envoyé.`;
+      // Raison réelle renvoyée par le serveur, regroupée par message identique :
+      // le boutiquier doit savoir quoi corriger, pas seulement quel numéro a échoué
+      // (ex. « Boutique injoignable… », « Upload photo refusé… »).
+      const groupesErreurs = [];
+      for(const erreur of erreursArticles){
+        const motif = String(erreur?.message || "").trim() || "Erreur inconnue.";
+        const groupe = groupesErreurs.find((entree) => entree.motif === motif);
+        if(groupe) groupe.ids.push(erreur.id);
+        else groupesErreurs.push({ motif, ids: [erreur.id] });
+      }
+      const detailErreurs = groupesErreurs
+        .map((groupe) => `${groupe.ids.map((id) => `#${id}`).join(", ")} : ${groupe.motif}`)
+        .join("\n");
+      statut.textContent = `❌ ${echecs}/${totalSoumis} article(s) n'ont pas pu être enregistré(s).\n${detailErreurs}\nLes articles réussis ont été conservés ; corrigez seulement ceux-ci puis réessayez. Aucun message d'inscription ne sera envoyé.`;
       return false;
     }
 
