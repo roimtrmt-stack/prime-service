@@ -6603,10 +6603,11 @@ async function dessinerCommissionsSemaine(){
       entree.parSemaine.forEach((montant, cleSemaine) => {
         if(cleSemaine >= semaine || montant <= 0) return;
         if(paiementsParCleSemaine.has(cle + "|" + cleSemaine)) return;
-        // J+2 après la collecte du samedi : tant que le délai de grâce court,
-        // la semaine n'est pas encore comptée comme un retard.
-        if(!semaineDueEstEnRetard(cleSemaine)) return;
-        dues.push({ cleSemaine, montant });
+        // Dès que la semaine suivante commence (dimanche 00:00), la commission
+        // de la semaine écoulée reste visible et payable pendant toute la
+        // période de grâce. Seul le badge change : « à verser » le dimanche,
+        // « en retard » à partir du lundi (J+2 après la collecte du samedi).
+        dues.push({ cleSemaine, montant, retard: semaineDueEstEnRetard(cleSemaine) });
       });
       return dues.sort((a, b) => a.cleSemaine.localeCompare(b.cleSemaine));
     };
@@ -6624,8 +6625,9 @@ async function dessinerCommissionsSemaine(){
         blocage: blocages.get(cle) || null,
       }));
 
-    // Une boutique sans vente cette semaine peut toutefois être en retard :
-    // elle apparaît quand même pour que le badge reste visible.
+    // Une boutique sans vente cette semaine peut toutefois devoir encore une
+    // commission passée : elle apparaît quand même pour que le badge reste
+    // visible, y compris le dimanche pendant le jour de grâce.
     const dejaListees = new Set(lignes.map(ligne => ligne.cle));
     historiqueCommissions.forEach((entree, cle) => {
       if(dejaListees.has(cle)) return;
@@ -6681,6 +6683,9 @@ async function dessinerCommissionsSemaine(){
         const montantPaye = verse
           ? Math.max(0, Math.round(Number(ligne.paiement.montant) || ligne.attendu))
           : 0;
+        const dues = ligne.semainesDues || [];
+        const duesEnRetard = dues.some(due => due.retard);
+        const montantDues = dues.reduce((somme, due) => somme + due.montant, 0);
         return `
           <div data-nom="${echapperHtml(ligne.affiche)}" class="commission-semaine-ligne">
             <div class="infos-commission-semaine">
@@ -6697,8 +6702,8 @@ async function dessinerCommissionsSemaine(){
                      ${verse ? `✅ Reçu ${heureCommission(ligne.paiement.paye_le)}` : "⏳ À verser"}
                    </span>`
                 : ""}
-              ${ligne.semainesDues && ligne.semainesDues.length > 0
-                ? `<span class="etat-commission retard">⏳ En retard : semaine du ${dateCourteSemaine(ligne.semainesDues[0].cleSemaine)} · ${ligne.semainesDues.reduce((somme, due) => somme + due.montant, 0).toLocaleString("fr-FR")} FCFA</span>`
+              ${dues.length > 0
+                ? `<span class="etat-commission ${duesEnRetard ? "retard" : "attente"}">⏳ ${duesEnRetard ? "En retard" : "À verser"} : semaine du ${dateCourteSemaine(dues[0].cleSemaine)} · ${montantDues.toLocaleString("fr-FR")} FCFA</span>`
                 : ""}
               ${ligne.blocage
                 ? `<span class="etat-commission suspendu">🔒 ${ligne.blocage.automatique === false ? "Blocage manuel" : "Publication suspendue"}</span>`
@@ -6709,7 +6714,7 @@ async function dessinerCommissionsSemaine(){
             </div>
             <div class="actions-ligne-commission">
               ${ligne.attendu <= 0
-                ? `<button type="button" class="btn-lien-commission" onclick="ouvrirSemaineCommission('${ligne.semainesDues[0].cleSemaine}')">Voir la semaine du ${dateCourteSemaine(ligne.semainesDues[0].cleSemaine)}</button>`
+                ? `<button type="button" class="btn-lien-commission" onclick="ouvrirSemaineCommission('${dues[0].cleSemaine}')">Voir la semaine du ${dateCourteSemaine(dues[0].cleSemaine)}</button>`
                 : (verse
                   ? `<button type="button" class="btn-annuler-paye" onclick="annulerCommissionSemainePayee(${cleJs})">↩️ Annuler</button>`
                   : `${estSemaineCourante ? `<button type="button" class="btn-prevenir-commission" data-cle="${echapperHtml(ligne.cle)}" data-nom="${echapperHtml(ligne.affiche)}" data-montant="${String(ligne.attendu)}" data-telephone="${echapperHtml(ligne.telephone)}" onclick="envoyerRappelCommissionSemaine(${cleJs}, ${nomJs}, ${String(ligne.attendu)}, ${telJs})">🔔 Prévenir</button>` : ""}
