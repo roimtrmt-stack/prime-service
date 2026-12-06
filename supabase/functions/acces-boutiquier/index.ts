@@ -169,7 +169,7 @@ function masquerTelephone(phone: string): string {
   return `+223 ${national.slice(0, 2)} ${national.slice(2, 5)} ${national.slice(5)}`;
 }
 
-async /* Semaine des commandes : lundi 00:00 → lundi suivant 00:00 (UTC, soit
+/* Semaine des commandes : lundi 00:00 → lundi suivant 00:00 (UTC, soit
    l'heure du Mali). La commission reste, elle, calée sur la semaine du
    samedi : ce découpage ne sert qu'à la liste des commandes à traiter. */
 function semaineDesCommandes(maintenant: Date): { debut: Date; fin: Date } {
@@ -183,7 +183,7 @@ function semaineDesCommandes(maintenant: Date): { debut: Date; fin: Date } {
   return { debut, fin: new Date(debut.getTime() + 7 * 86_400_000) };
 }
 
-function requireAdmin(req: Request): Promise<Response | null> {
+async function requireAdmin(req: Request): Promise<Response | null> {
   const authorization = req.headers.get("authorization") || "";
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
   if (!token || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
