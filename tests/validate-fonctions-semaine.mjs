@@ -38,11 +38,18 @@ assert.equal(vm.runInContext("cleJourCommission(debutSemaineCommission(new Date(
 assert.equal(vm.runInContext("cleJourCommission(debutSemaineCommission(new Date(Date.UTC(2026, 11, 6))) )", contexte), "2026-12-06");
 
 // --- Courbe de croissance : 8 semaines, commandes bien réparties -----------
+// Dates relatives à la semaine de commission en cours : le test doit passer
+// n'importe quel jour de la semaine (le dimanche, la semaine courante vient
+// de commencer et les dates fixes tombaient dans la semaine précédente).
+const debutSemaineCourante = vm.runInContext("debutSemaineCommission(new Date())", contexte);
+const jourDeLaSemaine = (decalage) =>
+  new Date(debutSemaineCourante.getTime() + decalage * 86_400_000).toISOString();
+
 const semaines = vm.runInContext(`
   semainesCroissance([
-    { created_at: "2026-12-02T10:00:00Z", articles: [{ commission: 800, quantite: 2 }] },
-    { created_at: "2026-12-01T08:00:00Z", articles: [{ commission: 400, quantite: 1 }] },
-    { created_at: "2026-11-25T09:00:00Z", articles: [{ commission: 300, quantite: 3 }] },
+    { created_at: "${jourDeLaSemaine(2)}", articles: [{ commission: 800, quantite: 2 }] },
+    { created_at: "${jourDeLaSemaine(1)}", articles: [{ commission: 400, quantite: 1 }] },
+    { created_at: "${jourDeLaSemaine(-6)}", articles: [{ commission: 300, quantite: 3 }] },
     { created_at: "2025-01-01T09:00:00Z", articles: [{ commission: 900, quantite: 1 }] },
     { created_at: "date invalide", articles: [] },
   ])

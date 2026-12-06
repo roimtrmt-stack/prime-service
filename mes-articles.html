@@ -67,6 +67,27 @@
   .pilotage-tuile.retard{background:#fffbeb;border-color:#fcd34d}
   .pilotage-tuile.retard .pilotage-valeur{color:#b45309}
   .pilotage-note{font-size:11.5px;color:#9a3412;margin:8px 0 0;line-height:1.45}
+  /* Accès aux commandes de la semaine, dans le bandeau de pilotage. */
+  .pilotage-commandes{
+    margin-top:10px;padding:10px;background:#fff;border:1px solid #fb923c;border-radius:12px;
+    display:flex;flex-direction:column;gap:6px;
+  }
+  .pilotage-commandes button{width:100%;padding:11px 12px;font-size:14px}
+  .pilotage-commandes-note{font-size:11px;color:#9a3412;margin:0;text-align:center;line-height:1.4}
+  .commande-carte{
+    background:#fff;border:1px solid var(--bord);border-radius:14px;padding:12px;margin-bottom:10px;
+  }
+  .commande-entete{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px}
+  .commande-date{font-size:11.5px;font-weight:700;color:var(--gris)}
+  .commande-montant{font-size:15px;font-weight:800;color:var(--bleu);white-space:nowrap}
+  .commande-ligne{font-size:13px;margin:4px 0;line-height:1.45;overflow-wrap:anywhere}
+  .commande-articles{list-style:none;margin:6px 0;padding:0}
+  .commande-articles li{
+    display:flex;justify-content:space-between;gap:10px;font-size:13px;
+    padding:4px 0;border-bottom:1px solid #f1f5f9;
+  }
+  .commande-articles li:last-child{border-bottom:none}
+  .commande-valider{width:100%;margin-top:8px;padding:11px 12px;font-size:14px}
   @media (min-width:560px){ .pilotage-grille{grid-template-columns:repeat(4,1fr)} }
   .tel{font-size:13px;color:var(--gris)}
   .note{font-size:12px;color:var(--gris);margin:10px 0 0;line-height:1.55}
@@ -273,6 +294,10 @@
         </div>
       </div>
       <p class="pilotage-note" id="pilotageNote"></p>
+      <div class="pilotage-commandes">
+        <button class="btn-vert" onclick="ouvrirCommandesSemaine()">🗓️ Voir les commandes de la semaine</button>
+        <p class="pilotage-commandes-note">Lundi → dimanche · valider une commande livrée</p>
+      </div>
     </section>
 
     <div class="carte">
@@ -331,6 +356,25 @@
 
     <a class="btn-lien vert" href="inscription.html">📸 Publier un nouvel article</a>
     <a class="btn-lien neutre" href="index.html">🏠 Retour au site</a>
+  </section>
+
+  <!-- Écran 4 : commandes de la semaine (lundi → dimanche) -->
+  <section id="ecranCommandes" class="masque">
+    <div class="carte">
+      <div class="resume">
+        <h2 style="margin:0;flex:1;">🗓️ Commandes de la semaine</h2>
+        <button class="btn-neutre" onclick="chargerCommandesSemaine()" aria-label="Rafraîchir la liste">↻</button>
+      </div>
+      <p class="note" id="commandesSemainePeriode" style="margin:6px 0 0;">Lundi → dimanche</p>
+      <p class="note" style="margin:6px 0 10px;">
+        Ce sont les commandes de votre boutique, comme dans la notification.
+        Appuyez sur <strong>Valider</strong> une fois les articles préparés : la commande est
+        alors <strong>supprimée définitivement</strong>.
+      </p>
+      <div id="listeCommandesSemaine"><div class="vide">⏳ Chargement…</div></div>
+      <p id="statutCommandesSemaine" class="zonne-statut"></p>
+      <button class="btn-neutre" style="width:100%;margin-top:10px;" onclick="retourArticles()">← Retour à mes articles</button>
+    </div>
   </section>
 
 </main>
@@ -419,7 +463,7 @@
   }
 
   function montrer(id){
-    ["ecranAccueil","ecranCode","ecranArticles"].forEach(function(ecran){
+    ["ecranAccueil","ecranCode","ecranArticles","ecranCommandes"].forEach(function(ecran){
       document.getElementById(ecran).classList.toggle("masque", ecran !== id);
     });
   }
@@ -765,6 +809,127 @@
         if(!silencieux && note) note.textContent = "Pilotage indisponible pour le moment — vos articles restent modifiables.";
       })
       .then(function(){ pilotageEnCours = false; });
+  }
+
+  /* ---------- Commandes de la semaine (lundi → dimanche) ----------
+     Même contenu que la notification de commande : articles de la boutique,
+     client, quartier, précision et montant. « Valider » supprime la commande
+     définitivement (côté serveur, seuls les articles de cette boutique sont
+     retirés d'un panier partagé). */
+  var commandesSemaine = [];
+
+  function ouvrirCommandesSemaine(){
+    montrer("ecranCommandes");
+    chargerCommandesSemaine();
+  }
+
+  function retourArticles(){
+    montrer("ecranArticles");
+    chargerPilotage(true);
+  }
+
+  function chargerCommandesSemaine(){
+    var zone = document.getElementById("listeCommandesSemaine");
+    statut("", "#475569", "statutCommandesSemaine");
+    zone.innerHTML = '<div class="vide">⏳ Chargement…</div>';
+    appel({
+      action:"commandes-semaine",
+      nom_boutique: session.nom_affiche,
+      telephone: session.telephone,
+      code: session.code || "",
+      appareil: lireJetonAppareil()
+    })
+      .then(function(resultat){
+        commandesSemaine = resultat.commandes || [];
+        afficherPeriodeSemaine(resultat.semaine);
+        dessinerCommandesSemaine();
+      })
+      .catch(function(erreur){
+        zone.innerHTML = "";
+        statut("❌ " + erreur.message, "#dc2626", "statutCommandesSemaine");
+      });
+  }
+
+  function afficherPeriodeSemaine(semaine){
+    var zone = document.getElementById("commandesSemainePeriode");
+    if(!zone) return;
+    var debut = semaine && semaine.debut ? new Date(semaine.debut + "T00:00:00Z") : null;
+    var fin = semaine && semaine.fin ? new Date(new Date(semaine.fin + "T00:00:00Z").getTime() - 86400000) : null;
+    if(!debut || isNaN(debut.getTime()) || !fin || isNaN(fin.getTime())){
+      zone.textContent = "Semaine en cours (lundi → dimanche)";
+      return;
+    }
+    var options = { weekday:"long", day:"numeric", month:"long", timeZone:"UTC" };
+    zone.textContent = "Du " + debut.toLocaleDateString("fr-FR", options) +
+      " au " + fin.toLocaleDateString("fr-FR", options);
+  }
+
+  function heureCommande(iso){
+    var quand = new Date(iso);
+    if(isNaN(quand.getTime())) return "";
+    try{
+      return quand.toLocaleString("fr-FR", {
+        weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"
+      });
+    }catch(e){ return quand.toLocaleString("fr-FR"); }
+  }
+
+  function dessinerCommandesSemaine(){
+    var zone = document.getElementById("listeCommandesSemaine");
+    if(!commandesSemaine.length){
+      zone.innerHTML = '<div class="vide">Aucune commande cette semaine.<br>Les commandes de lundi à dimanche apparaîtront ici.</div>';
+      return;
+    }
+    var html = "";
+    commandesSemaine.forEach(function(commande){
+      html += '<div class="commande-carte">' +
+        '<div class="commande-entete">' +
+          '<span class="commande-date">' + echapper(heureCommande(commande.created_at)) + '</span>' +
+          '<span class="commande-montant">' + echapper(fcfa(commande.montant)) + '</span>' +
+        '</div>' +
+        '<p class="commande-ligne"><strong>👤 ' + echapper(commande.nom_client) + '</strong>' +
+          (commande.telephone_client ? ' — ' + echapper(commande.telephone_client) : '') + '</p>' +
+        '<p class="commande-ligne">📦 Articles à préparer</p>' +
+        '<ul class="commande-articles">';
+      (commande.articles || []).forEach(function(article){
+        var quantite = Number(article.quantite) || 1;
+        html += '<li><span>' + echapper(article.nom) + ' × ' + quantite + '</span>' +
+          '<span>' + echapper(fcfa((Number(article.prix) || 0) * quantite)) + '</span></li>';
+      });
+      html += '</ul>' +
+        '<p class="commande-ligne">💰 ' + echapper(fcfa(commande.montant)) +
+          ' à recevoir du client (' + echapper(commande.paiement) + ')</p>' +
+        '<p class="commande-ligne">📍 ' + echapper(commande.quartier_client || "Quartier non précisé") + '</p>' +
+        '<p class="commande-ligne">🏠 ' + echapper(commande.precision_livraison || "Aucune précision fournie") + '</p>' +
+        '<button class="btn-vert commande-valider" data-commande="' + echapper(commande.id) + '">✅ Valider et supprimer la commande</button>' +
+      '</div>';
+    });
+    zone.innerHTML = html;
+  }
+
+  function validerCommande(id, bouton){
+    if(!id) return;
+    if(!confirm("Valider cette commande ?\n\nElle sera supprimée définitivement : elle ne comptera plus dans votre CA ni dans la commission.")) return;
+    if(bouton){ bouton.disabled = true; bouton.textContent = "⏳ Validation…"; }
+    appel({
+      action:"valider-commande",
+      commande_id: id,
+      nom_boutique: session.nom_affiche,
+      telephone: session.telephone,
+      code: session.code || "",
+      appareil: lireJetonAppareil()
+    })
+      .then(function(){
+        commandesSemaine = commandesSemaine.filter(function(commande){
+          return String(commande.id) !== String(id);
+        });
+        dessinerCommandesSemaine();
+        statut("✅ Commande validée et supprimée.", "#ea580c", "statutCommandesSemaine");
+      })
+      .catch(function(erreur){
+        if(bouton){ bouton.disabled = false; bouton.textContent = "✅ Valider et supprimer la commande"; }
+        statut("❌ " + erreur.message, "#dc2626", "statutCommandesSemaine");
+      });
   }
 
   function chargerArticles(){
@@ -1134,6 +1299,12 @@
     revoquerAppareil(bouton.getAttribute("data-revoquer"), bouton.getAttribute("data-nom"));
   });
 
+  document.getElementById("listeCommandesSemaine").addEventListener("click", function(evenement){
+    var bouton = evenement.target.closest("button[data-commande]");
+    if(!bouton) return;
+    validerCommande(bouton.getAttribute("data-commande"), bouton);
+  });
+
   document.getElementById("champTel").addEventListener("keydown", function(evenement){
     if(evenement.key === "Enter") deverrouillerAppareil();
   });
@@ -1154,6 +1325,9 @@
   window.demanderCodeSecours = demanderCodeSecours;
   window.validerCodeSecours = validerCodeSecours;
   window.afficherEcranCode = afficherEcranCode;
+  window.ouvrirCommandesSemaine = ouvrirCommandesSemaine;
+  window.retourArticles = retourArticles;
+  window.chargerCommandesSemaine = chargerCommandesSemaine;
 
   /* Retour sur l'espace boutique : le téléphone revient au premier plan, ou la
      page est restaurée depuis le cache du navigateur. Les chiffres sont

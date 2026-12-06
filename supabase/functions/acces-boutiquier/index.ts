@@ -169,7 +169,21 @@ function masquerTelephone(phone: string): string {
   return `+223 ${national.slice(0, 2)} ${national.slice(2, 5)} ${national.slice(5)}`;
 }
 
-async function requireAdmin(req: Request): Promise<Response | null> {
+async /* Semaine des commandes : lundi 00:00 → lundi suivant 00:00 (UTC, soit
+   l'heure du Mali). La commission reste, elle, calée sur la semaine du
+   samedi : ce découpage ne sert qu'à la liste des commandes à traiter. */
+function semaineDesCommandes(maintenant: Date): { debut: Date; fin: Date } {
+  const jour = new Date(Date.UTC(
+    maintenant.getUTCFullYear(),
+    maintenant.getUTCMonth(),
+    maintenant.getUTCDate(),
+  ));
+  const decalage = (jour.getUTCDay() + 6) % 7; // lundi = 0, dimanche = 6
+  const debut = new Date(jour.getTime() - decalage * 86_400_000);
+  return { debut, fin: new Date(debut.getTime() + 7 * 86_400_000) };
+}
+
+function requireAdmin(req: Request): Promise<Response | null> {
   const authorization = req.headers.get("authorization") || "";
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
   if (!token || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
@@ -1280,6 +1294,130 @@ Deno.serve(async (req: Request) => {
         commission_semaine: parSemaine.get(semaineCle) || 0,
         reste_a_verser: reste,
         suspendue: !erreurBlocage && !!blocage,
+      });
+    }
+
+    /* -------------------- 2 ter. COMMANDES DE LA SEMAINE --------------------
+       Le boutiquier retrouve les commandes de la semaine en cours (lundi →
+       dimanche) présentées comme dans la notification : ses articles, le
+       client, le quartier, la précision et le montant à recevoir. Seuls SES
+       articles sont montrés : un panier partagé avec une autre boutique ne
+       divulgue jamais les articles des autres. */
+    if (action === "commandes-semaine") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      const refusCode = await verifierAppareilOuCode(req, supabaseAdmin, auth, body);
+      if (refusCode) return refusCode;
+
+      const { debut, fin } = semaineDesCommandes(new Date());
+      const { data, error } = await supabaseAdmin
+        .from("commandes")
+        .select("id, created_at, nom_client, telephone_client, quartier_client, precision_livraison, paiement, articles")
+        .gte("created_at", debut.toISOString())
+        .lt("created_at", fin.toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1_000);
+      if (error) return jsonResponse(req, { error: "Commandes indisponibles" }, 500);
+
+      const commandes: Record<string, unknown>[] = [];
+      for (const ligne of (data || []) as Record<string, unknown>[]) {
+        const articles = Array.isArray(ligne.articles) ? ligne.articles as Record<string, unknown>[] : [];
+        const miens = articles.filter((article) => canonBoutique(article?.nom_boutique) === auth.nomCle);
+        if (!miens.length) continue;
+        let montant = 0;
+        const details = miens.map((article) => {
+          const quantite = Math.max(1, Math.min(99, Number(article?.quantite) || 1));
+          const prix = Math.max(0, Math.round(Number(article?.prix) || 0));
+          montant += prix * quantite;
+          return {
+            nom: text(article?.nom, 160) || "Article",
+            quantite,
+            prix,
+            image_url: text(article?.image_url, 500),
+          };
+        });
+        commandes.push({
+          id: String(ligne.id),
+          created_at: String(ligne.created_at),
+          nom_client: text(ligne.nom_client, 120) || "Client",
+          telephone_client: text(ligne.telephone_client, 40),
+          quartier_client: text(ligne.quartier_client, 160),
+          precision_livraison: text(ligne.precision_livraison, 300),
+          paiement: text(ligne.paiement, 60) || "à la livraison",
+          montant,
+          articles: details,
+        });
+      }
+      return jsonResponse(req, {
+        success: true,
+        semaine: {
+          debut: debut.toISOString().slice(0, 10),
+          fin: fin.toISOString().slice(0, 10),
+        },
+        commandes,
+      });
+    }
+
+    /* -------------------- 2 quater. VALIDER UNE COMMANDE --------------------
+       « Valider » = la commande est préparée puis livrée : elle est retirée
+       définitivement de la base. Les articles des AUTRES boutiques d'un même
+       panier restent intacts ; la ligne n'est supprimée que si plus rien ne
+       reste. Les relances push de cette commande sont arrêtées au passage. */
+    if (action === "valider-commande") {
+      const auth = await authentifierBoutique(supabaseAdmin, body);
+      if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
+      const refusCode = await verifierAppareilOuCode(req, supabaseAdmin, auth, body);
+      if (refusCode) return refusCode;
+
+      const commandeId = text(body.commande_id, 60);
+      if (!/^[0-9a-fA-F-]{36}$/.test(commandeId)) {
+        return jsonResponse(req, { error: "Commande invalide" }, 400);
+      }
+      const { data: commande, error: erreurCommande } = await supabaseAdmin
+        .from("commandes")
+        .select("id, articles")
+        .eq("id", commandeId)
+        .maybeSingle();
+      if (erreurCommande) return jsonResponse(req, { error: "Commande indisponible" }, 500);
+      if (!commande) {
+        return jsonResponse(req, { error: "Commande introuvable — elle a peut-être déjà été validée." }, 404);
+      }
+
+      const articles = Array.isArray(commande.articles) ? commande.articles as Record<string, unknown>[] : [];
+      const restants = articles.filter((article) => canonBoutique(article?.nom_boutique) !== auth.nomCle);
+      if (restants.length === articles.length) {
+        return jsonResponse(req, { error: "Cette commande ne contient aucun article de votre boutique." }, 403);
+      }
+
+      if (!restants.length) {
+        const { error } = await supabaseAdmin.from("commandes").delete().eq("id", commandeId);
+        if (error) return jsonResponse(req, { error: "Suppression impossible : " + error.message }, 500);
+      } else {
+        const total = restants.reduce((somme, article) => {
+          const quantite = Math.max(1, Math.min(99, Number(article?.quantite) || 1));
+          return somme + Math.max(0, Math.round(Number(article?.prix) || 0)) * quantite;
+        }, 0);
+        const { error } = await supabaseAdmin
+          .from("commandes")
+          .update({ articles: restants, total })
+          .eq("id", commandeId);
+        if (error) return jsonResponse(req, { error: "Validation impossible : " + error.message }, 500);
+      }
+
+      const digits = normalizeMaliPhone(auth.etat.telephone).replace(/\D/g, "").slice(-8);
+      if (digits) {
+        const { error: erreurNotifs } = await supabaseAdmin
+          .from("notifications_boutiquiers")
+          .delete()
+          .eq("commande_id", commandeId)
+          .eq("telephone_boutique", digits);
+        if (erreurNotifs) console.error("[valider-commande] relances non supprimées", erreurNotifs.message);
+      }
+
+      return jsonResponse(req, {
+        success: true,
+        commande_supprimee: restants.length === 0,
+        articles_restants: restants.length,
       });
     }
 
