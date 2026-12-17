@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://primeservice.netlify.app/sitemap.xml
+Sitemap: https://roimtrmt-stack.github.io/prime-service/sitemap.xml
