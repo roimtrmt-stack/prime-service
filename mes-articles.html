@@ -109,7 +109,7 @@
     border:1px solid #fecaca;
   }
   .etat.dispo{background:#fff7ed;color:#9a3412;border-color:#fed7aa}
-  .champs{display:flex;gap:8px;margin-bottom:8px}
+  .champs{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
   .champs label{flex:1;font-size:11px;font-weight:700;color:var(--gris);display:block}
   .champs input{
     width:100%;margin-top:3px;padding:9px 10px;border:1px solid var(--bord);
@@ -312,7 +312,7 @@
         <span class="tel">📞 <strong id="telMasque"></strong> 🔒</span>
       </div>
       <p class="note">
-        Modifiez le <strong>prix</strong> ou le <strong>stock</strong>, supprimez un article :
+        Modifiez le <strong>nom</strong>, le <strong>prix</strong> ou le <strong>stock</strong>, supprimez un article :
         les changements sont visibles immédiatement pour les clients.
       </p>
       <div class="boutons" style="margin-top:10px;">
@@ -374,8 +374,9 @@
       <p class="note" id="commandesSemainePeriode" style="margin:6px 0 0;">Lundi → dimanche</p>
       <p class="note" style="margin:6px 0 10px;">
         Ce sont les commandes de votre boutique, comme dans la notification.
-        Appuyez sur <strong>Valider</strong> une fois les articles préparés : la commande est
-        alors <strong>supprimée définitivement</strong>.
+        Appuyez sur <strong>Valider</strong> une fois les articles préparés : la commande
+        disparaît de votre liste de commandes à traiter. Elle reste enregistrée dans
+        l'historique et continue de compter dans votre CA et la commission.
       </p>
       <div id="listeCommandesSemaine"><div class="vide">⏳ Chargement…</div></div>
       <p id="statutCommandesSemaine" class="zonne-statut"></p>
@@ -911,7 +912,7 @@
           ' à recevoir du client (' + echapper(commande.paiement) + ')</p>' +
         '<p class="commande-ligne">📍 ' + echapper(commande.quartier_client || "Quartier non précisé") + '</p>' +
         '<p class="commande-ligne">🏠 ' + echapper(commande.precision_livraison || "Aucune précision fournie") + '</p>' +
-        '<button class="btn-vert commande-valider" data-commande="' + echapper(commande.id) + '">✅ Valider et supprimer la commande</button>' +
+        '<button class="btn-vert commande-valider" data-commande="' + echapper(commande.id) + '">✅ Valider la commande</button>' +
       '</div>';
     });
     zone.innerHTML = html;
@@ -919,7 +920,7 @@
 
   function validerCommande(id, bouton){
     if(!id) return;
-    if(!confirm("Valider cette commande ?\n\nElle sera supprimée définitivement : elle ne comptera plus dans votre CA ni dans la commission.")) return;
+    if(!confirm("Valider cette commande ?\n\nElle disparaîtra de votre liste de commandes à traiter. L'historique est conservé et elle continue de compter dans votre CA et la commission.")) return;
     if(bouton){ bouton.disabled = true; bouton.textContent = "⏳ Validation…"; }
     appel({
       action:"valider-commande",
@@ -934,10 +935,10 @@
           return String(commande.id) !== String(id);
         });
         dessinerCommandesSemaine();
-        statut("✅ Commande validée et supprimée.", "#ea580c", "statutCommandesSemaine");
+        statut("✅ Commande validée.", "#ea580c", "statutCommandesSemaine");
       })
       .catch(function(erreur){
-        if(bouton){ bouton.disabled = false; bouton.textContent = "✅ Valider et supprimer la commande"; }
+        if(bouton){ bouton.disabled = false; bouton.textContent = "✅ Valider la commande"; }
         statut("❌ " + erreur.message, "#dc2626", "statutCommandesSemaine");
       });
   }
@@ -1001,6 +1002,7 @@
           '<span class="etat' + (epuise ? "" : " dispo") + '">' +
             (epuise ? "⛔ Épuisé — masqué" : "✅ En vente") + '</span>' +
           '<div class="champs">' +
+            '<label style="flex:1 1 100%">Nom de l\'article<input type="text" maxlength="160" value="' + echapper(article.nom) + '"></label>' +
             '<label>Prix (FCFA)<input type="number" inputmode="numeric" min="' + PRIX_MINIMUM +
               '" step="1" value="' + Number(article.prix) + '"></label>' +
             '<label>Stock<input type="number" inputmode="numeric" min="0" max="' + STOCK_MAX +
@@ -1040,8 +1042,14 @@
   function enregistrer(bloc, bouton){
     var article = articleDe(bloc);
     if(!article) return;
+    var champNom = bloc.querySelector('input[type="text"]');
     var champPrix = bloc.querySelectorAll('input[type="number"]')[0];
     var champStock = bloc.querySelectorAll('input[type="number"]')[1];
+    var nom = (champNom && champNom.value ? champNom.value : "").trim().replace(/\s+/g, " ");
+    if(nom.length < 2){
+      statut("❌ Nom de l'article : 2 caractères minimum.", "#dc2626");
+      return;
+    }
     var prix = Math.round(Number(champPrix.value));
     if(!isFinite(prix) || prix < PRIX_MINIMUM){
       statut("❌ Prix minimum " + fcfa(PRIX_MINIMUM) + ".", "#dc2626");
@@ -1053,7 +1061,8 @@
       statut("❌ Stock entre 0 et " + STOCK_MAX + ".", "#dc2626");
       return;
     }
-    var changementsIdentiques = prix === Number(article.prix) &&
+    var changementsIdentiques = nom === String(article.nom || "") &&
+      prix === Number(article.prix) &&
       (stock === null ? article.stock === null : Number(article.stock) === stock);
     if(changementsIdentiques){ statut("Rien n'a changé.", "#475569"); return; }
 
@@ -1066,6 +1075,7 @@
       code: session.code || "",
       appareil: lireJetonAppareil(),
       id: article.id,
+      nom: nom,
       prix: prix
     };
     if(stock !== null) corps.stock = stock;
@@ -1073,11 +1083,15 @@
     appel(corps)
       .then(function(resultat){
         var produit = resultat.produit || {};
+        article.nom = produit.nom != null ? produit.nom : nom;
         article.prix = produit.prix != null ? produit.prix : prix;
         if(stock !== null){
           article.stock = produit.stock != null ? produit.stock : stock;
           article.masque = produit.masque != null ? produit.masque : (stock === 0);
         }
+        var titreNom = bloc.querySelector(".nom");
+        if(titreNom) titreNom.textContent = article.nom;
+        if(champNom) champNom.value = article.nom;
         bloc.querySelector(".prix").textContent = fcfa(article.prix);
         if(champPrix) champPrix.value = article.prix;
         if(champStock && article.stock !== null) champStock.value = article.stock;

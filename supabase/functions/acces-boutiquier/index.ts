@@ -1323,9 +1323,13 @@ Deno.serve(async (req: Request) => {
       for (const ligne of (data || []) as Record<string, unknown>[]) {
         const articles = Array.isArray(ligne.articles) ? ligne.articles as Record<string, unknown>[] : [];
         const miens = articles.filter((article) => canonBoutique(article?.nom_boutique) === auth.nomCle);
-        if (!miens.length) continue;
+        // Une commande déjà validée par cette boutique n'est plus à traiter :
+        // elle reste en base (historique admin et commission), mais disparaît
+        // de cette liste.
+        const enAttente = miens.filter((article) => !article?.validee_le);
+        if (!enAttente.length) continue;
         let montant = 0;
-        const details = miens.map((article) => {
+        const details = enAttente.map((article) => {
           const quantite = Math.max(1, Math.min(99, Number(article?.quantite) || 1));
           const prix = Math.max(0, Math.round(Number(article?.prix) || 0));
           montant += prix * quantite;
@@ -1359,10 +1363,11 @@ Deno.serve(async (req: Request) => {
     }
 
     /* -------------------- 2 quater. VALIDER UNE COMMANDE --------------------
-       « Valider » = la commande est préparée puis livrée : elle est retirée
-       définitivement de la base. Les articles des AUTRES boutiques d'un même
-       panier restent intacts ; la ligne n'est supprimée que si plus rien ne
-       reste. Les relances push de cette commande sont arrêtées au passage. */
+       « Valider » = la commande est préparée puis livrée. Seuls les articles
+       de CETTE boutique sont marqués « validee_le » : la commande reste en
+       base (historique admin et commission intacts). Elle disparaît de la
+       liste « commandes à traiter » du boutiquier et ses relances push sont
+       arrêtées. Les articles des AUTRES boutiques restent à traiter. */
     if (action === "valider-commande") {
       const auth = await authentifierBoutique(supabaseAdmin, body);
       if ("erreur" in auth) return jsonResponse(req, { error: auth.erreur[1] }, auth.erreur[0]);
@@ -1384,25 +1389,30 @@ Deno.serve(async (req: Request) => {
       }
 
       const articles = Array.isArray(commande.articles) ? commande.articles as Record<string, unknown>[] : [];
-      const restants = articles.filter((article) => canonBoutique(article?.nom_boutique) !== auth.nomCle);
-      if (restants.length === articles.length) {
+      const maintenant = new Date().toISOString();
+      let articlesBoutique = 0;
+      let dejaValides = 0;
+      const misAJour = articles.map((article) => {
+        if (canonBoutique(article?.nom_boutique) !== auth.nomCle) return article;
+        articlesBoutique += 1;
+        if (article?.validee_le) {
+          dejaValides += 1;
+          return article;
+        }
+        return { ...article, validee_le: maintenant };
+      });
+      if (articlesBoutique === 0) {
         return jsonResponse(req, { error: "Cette commande ne contient aucun article de votre boutique." }, 403);
       }
-
-      if (!restants.length) {
-        const { error } = await supabaseAdmin.from("commandes").delete().eq("id", commandeId);
-        if (error) return jsonResponse(req, { error: "Suppression impossible : " + error.message }, 500);
-      } else {
-        const total = restants.reduce((somme, article) => {
-          const quantite = Math.max(1, Math.min(99, Number(article?.quantite) || 1));
-          return somme + Math.max(0, Math.round(Number(article?.prix) || 0)) * quantite;
-        }, 0);
-        const { error } = await supabaseAdmin
-          .from("commandes")
-          .update({ articles: restants, total })
-          .eq("id", commandeId);
-        if (error) return jsonResponse(req, { error: "Validation impossible : " + error.message }, 500);
+      if (dejaValides === articlesBoutique) {
+        return jsonResponse(req, { error: "Cette commande est déjà validée pour votre boutique." }, 409);
       }
+
+      const { error } = await supabaseAdmin
+        .from("commandes")
+        .update({ articles: misAJour })
+        .eq("id", commandeId);
+      if (error) return jsonResponse(req, { error: "Validation impossible : " + error.message }, 500);
 
       const digits = normalizeMaliPhone(auth.etat.telephone).replace(/\D/g, "").slice(-8);
       if (digits) {
@@ -1416,8 +1426,8 @@ Deno.serve(async (req: Request) => {
 
       return jsonResponse(req, {
         success: true,
-        commande_supprimee: restants.length === 0,
-        articles_restants: restants.length,
+        commande_supprimee: false,
+        validee_le: maintenant,
       });
     }
 
