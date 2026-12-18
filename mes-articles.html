@@ -161,6 +161,12 @@
   .journal-heure{font-size:11px;color:#94a3b8;white-space:nowrap;padding-top:2px}
   .separateur{display:flex;align-items:center;gap:10px;color:#94a3b8;font-size:12px;margin:16px 0}
   .separateur::before,.separateur::after{content:"";flex:1;height:1px;background:var(--bord)}
+  .pied-conditions{text-align:center;margin:22px 0 8px}
+  .pied-conditions a{
+    display:inline-block;font-size:12px;font-weight:700;color:var(--gris);text-decoration:none;
+    background:#fff;border:1px solid var(--bord);border-radius:999px;padding:7px 14px;
+  }
+  .pied-conditions a:hover{color:var(--vert-fonce);border-color:#fed7aa;background:#fff7ed}
 
   /* iPhone / iOS : empêche le zoom automatique sur les champs (la page ne
      « saute » plus au focus) et stabilise le défilement. */
@@ -376,6 +382,10 @@
       <button class="btn-neutre" style="width:100%;margin-top:10px;" onclick="retourArticles()">← Retour à mes articles</button>
     </div>
   </section>
+
+  <p class="pied-conditions">
+    <a href="conditions-utilisation.html">📋 Conditions d'utilisation</a>
+  </p>
 
 </main>
 
