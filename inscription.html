@@ -1040,7 +1040,7 @@ button, a, input, select, textarea, .carte-produit, .btn-ajouter, .btn-action, .
         <input type="text" id="nomBoutiqueSoumissionnaire" class="champ" placeholder="Ex : Boutique Awa" required>
 
         <label class="label">Votre numéro de téléphone</label>
-        <input type="tel" id="telephoneSoumissionnaire" class="champ" placeholder="Ex : 76 12 34 56" pattern="[0-9+ ]{8,15}" inputmode="numeric" maxlength="15" title="Entrez un vrai numéro de téléphone (8 à 13 chiffres)" required>
+        <input type="tel" id="telephoneSoumissionnaire" class="champ" placeholder="Ex : 76 12 34 56" pattern="[0-9+ ]{8,20}" inputmode="tel" maxlength="20" title="Entrez un numéro portable malien à 8 chiffres (ex : 76 12 34 56)" required>
 
         <label class="label">Adresse de votre boutique (obligatoire)</label>
         <input type="text" id="adresseInscription" class="champ" placeholder="Ex : Badalabougou, près du marché" maxlength="240" required>
@@ -1573,9 +1573,19 @@ function nomIAEstGenerique(value) {
    test, pas un vrai prix de boutique. */
 const PRIX_MAX_ARTICLES = 50000000;
 
+/* Un numéro de boutique doit être un portable malien valide : 8 chiffres
+   (avec ou sans préfixe +223), commençant par 5, 6, 7, 8 ou 9, et jamais une
+   suite de chiffres identiques comme 00000000 ou 77777777. Cela bloque les
+   faux numéros comme 0000000000 pour que les notifications arrivent toujours. */
 function numeroTelephoneRealiste(valeur){
   const chiffres = String(valeur || "").replace(/\D/g, "");
-  return chiffres.length >= 8 && chiffres.length <= 13;
+  const national = (chiffres.length === 11 && chiffres.startsWith("223"))
+    ? chiffres.slice(3)
+    : chiffres;
+  if(national.length !== 8) return false;
+  if(!/^[5-9]/.test(national)) return false;
+  if(/^(\d)\1{7}$/.test(national)) return false;
+  return true;
 }
 
 // Analyse visuelle locale et gratuite : aucun envoi de la photo à un service payant.
@@ -1767,6 +1777,9 @@ function classerArticleLocal(articleData) {
 // Chaque photo sélectionnée devient une ligne distincte. Aucun calcul de
 // ressemblance et aucune fusion automatique ne peut faire disparaître une offre.
 async function traiterEtPublierArticle(articleData, nomBoutiquier, nomBoutique, telephone, adresse, lat, lng) {
+  if(!numeroTelephoneRealiste(telephone)){
+    throw new Error("Numéro de boutique invalide : entrez un numéro portable malien à 8 chiffres (ex : 76 12 34 56).");
+  }
   const aspects = !articleData.nomArticle
     ? await analyserAspectsPhotoGratuite(articleData.photo.fichier)
     : null;
@@ -1854,7 +1867,7 @@ async function traiterEtPublierArticle(articleData, nomBoutiquier, nomBoutique, 
 // boutique joignable avant la première insertion. Non bloquant : si l'appel
 // échoue, l'insertion affichera le message serveur habituel.
 async function enregistrerCanalAvantPublication(nomBoutique, telephone){
-  if(!telephone) return;
+  if(!telephone || !numeroTelephoneRealiste(telephone)) return;
   try{
     const donneesCanal = new FormData();
     donneesCanal.append("canal_seulement", "1");
@@ -1912,7 +1925,7 @@ async function envoyerSoumission(event){
   // obscur côté serveur.
   if(!numeroTelephoneRealiste(telephone)){
     statut.style.color = "#dc2626";
-    statut.textContent = "⚠️ Entrez un vrai numéro de téléphone (8 à 13 chiffres, ex : 76 12 34 56).";
+    statut.textContent = "⚠️ Entrez un vrai numéro portable malien à 8 chiffres (ex : 76 12 34 56 ou +223 76 12 34 56).";
     return false;
   }
 

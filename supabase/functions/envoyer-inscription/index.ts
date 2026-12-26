@@ -38,6 +38,21 @@ function text(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+/* Un numéro de boutique doit être un portable malien valide : 8 chiffres
+   (avec ou sans préfixe +223), commençant par 5, 6, 7, 8 ou 9, jamais une
+   suite de chiffres identiques comme 00000000. Cela bloque les faux numéros
+   comme 0000000000 pour que les notifications de commande arrivent toujours. */
+function numeroBoutiqueValide(value: unknown): boolean {
+  const chiffres = text(value, 40).replace(/\D/g, "");
+  const national = chiffres.length === 11 && chiffres.startsWith("223")
+    ? chiffres.slice(3)
+    : chiffres;
+  if (national.length !== 8) return false;
+  if (!/^[5-9]/.test(national)) return false;
+  if (/^(\d)\1{7}$/.test(national)) return false;
+  return true;
+}
+
 function rateLimited(req: Request): boolean {
   const forwarded = req.headers.get("x-forwarded-for") || "";
   const key = forwarded.split(",")[0].trim() || "unknown";
@@ -143,6 +158,14 @@ Deno.serve(async (req: Request) => {
 
   try {
     const formData = await req.formData();
+
+    // Numéro de boutique obligatoire et valide pour toute publication : sans
+    // portable malien à 8 chiffres, les notifications de commande ne partent pas.
+    if (!numeroBoutiqueValide(formData.get("telephone_boutique"))) {
+      return jsonResponse(req, {
+        error: "Numéro de boutique invalide : entrez un numéro portable malien à 8 chiffres (ex : 76 12 34 56).",
+      }, 400);
+    }
 
     // Pré-enregistrement du canal d'alerte, demandé par inscription.html AVANT
     // la publication des articles : le trigger produits_verifier_canal_boutique

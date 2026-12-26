@@ -2401,7 +2401,7 @@ window.addEventListener('orientationchange', function() {
       <input type="text" id="nomBoutiqueAdmin" class="champ" placeholder="Ex : Boutique Kadi Mode" required>
 
       <label class="label">Numéro de contact pour cet article</label>
-      <input type="tel" id="telephoneArticleAdmin" class="champ" placeholder="Ex : 76 12 34 56" pattern="[0-9+ ]{8,15}" inputmode="numeric" maxlength="15" title="Entrez un vrai numéro de téléphone (8 à 13 chiffres)" required>
+      <input type="tel" id="telephoneArticleAdmin" class="champ" placeholder="Ex : 76 12 34 56" pattern="[0-9+ ]{8,20}" inputmode="tel" maxlength="20" title="Entrez un numéro portable malien à 8 chiffres (ex : 76 12 34 56)" required>
 
       <label class="label">Prix de base boutique (FCFA, hors commission)</label>
       <input type="number" id="prixArticleAdmin" class="champ" placeholder="Ex : 65000" min="1000" max="50000000" step="1" oninput="actualiserPrixFinalAdmin()" required>
@@ -2488,6 +2488,19 @@ const PRIX_MAX_ARTICLES = 50000000;
 function numeroTelephoneRealiste(valeur){
   const chiffres = String(valeur || "").replace(/\D/g, "");
   return chiffres.length >= 8 && chiffres.length <= 13;
+}
+
+/* Numéro de boutique : même règle que la page d'inscription — portable malien
+   à 8 chiffres (préfixe +223 accepté), jamais un faux numéro comme 0000000000. */
+function numeroBoutiqueMalienValide(valeur){
+  const chiffres = String(valeur || "").replace(/\D/g, "");
+  const national = (chiffres.length === 11 && chiffres.startsWith("223"))
+    ? chiffres.slice(3)
+    : chiffres;
+  if(national.length !== 8) return false;
+  if(!/^[5-9]/.test(national)) return false;
+  if(/^(\d)\1{7}$/.test(national)) return false;
+  return true;
 }
 
 // Calcul de la commission par paliers — même règle que côté serveur
@@ -5106,9 +5119,9 @@ async function publierArticle(event){
     return false;
   }
 
-  if(!numeroTelephoneRealiste(telephone)){
+  if(!numeroBoutiqueMalienValide(telephone)){
     statutPublication.style.color = "#dc2626";
-    statutPublication.textContent = "⚠️ Entrez un vrai numéro de téléphone (8 à 13 chiffres).";
+    statutPublication.textContent = "⚠️ Entrez un vrai numéro portable malien à 8 chiffres (ex : 76 12 34 56).";
     return false;
   }
 
