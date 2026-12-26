@@ -2250,6 +2250,11 @@ function afficherSecoursEmailInscription(){
         <label for="champEmailInscription" style="font-size:13px;font-weight:700;color:#111827;">Votre adresse e-mail</label>
         <input id="champEmailInscription" type="email" inputmode="email" autocomplete="email" placeholder="exemple@gmail.com"
           style="width:100%;box-sizing:border-box;margin-top:6px;padding:11px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:14px;">
+        <button type="button" onclick="emailDepuisGoogleInscription()"
+          style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:9px;background:#fff;border:1.5px solid #cbd5e1;color:#111827;font-weight:700;padding:11px;border-radius:10px;font-size:14px;cursor:pointer;">
+          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" style="width:18px;height:18px;">
+          Prendre mon adresse Gmail
+        </button>
         <button type="button" onclick="enregistrerEmailInscription()"
           style="display:block;width:100%;margin-top:9px;background:#ea580c;color:#fff;font-weight:700;padding:11px;border-radius:10px;font-size:14px;cursor:pointer;">
           ✅ Confirmer que je veux mes alertes par e-mail
@@ -2281,6 +2286,105 @@ function enregistrerEmailInscription(){
   if(statutEmail) statutEmail.textContent = "✅ E-mail enregistré : ce choix part avec vos articles.";
   try{ localStorage.setItem("ps_notification_email", valeur); }catch(e){}
 }
+
+/* Récupère l'adresse Gmail du boutiquier via le sélecteur de compte Google,
+   dans une fenêtre séparée : le formulaire et ses photos restent intacts.
+   Le champ e-mail manuel reste disponible si la fenêtre est bloquée. */
+const SOURCE_GOOGLE_INSCRIPTION = "inscription";
+let ecouteGoogleEmailInscription = null;
+
+function appliquerEmailGoogleInscription(email, erreur){
+  if(!document.getElementById("statutEmailInscription")) afficherSecoursEmailInscription();
+  if(!email){
+    const zoneStatutErreur = document.getElementById("statutEmailInscription");
+    if(zoneStatutErreur) zoneStatutErreur.textContent = "❌ " + (erreur || "Adresse Google introuvable. Saisissez votre adresse e-mail.");
+    return;
+  }
+  const zoneEmail = document.getElementById("zoneEmailInscription");
+  if(zoneEmail) zoneEmail.style.display = "block";
+  const champ = document.getElementById("champEmailInscription");
+  if(!champ) return;
+  champ.value = email;
+  enregistrerEmailInscription();
+}
+
+function traiterRetourGoogleInscription(donnees){
+  if(!donnees || typeof donnees !== "object") return;
+  if(donnees.source !== SOURCE_GOOGLE_INSCRIPTION) return;
+  if(!donnees.email && !donnees.erreur) return;
+  appliquerEmailGoogleInscription(String(donnees.email || ""), String(donnees.erreur || ""));
+}
+
+function emailDepuisGoogleInscription(){
+  const zoneEmail = document.getElementById("zoneEmailInscription");
+  const zoneStatut = document.getElementById("statutEmailInscription");
+  if(zoneEmail) zoneEmail.style.display = "block";
+  if(!supabaseClient || !supabaseClient.auth){
+    if(zoneStatut) zoneStatut.textContent = "❌ Connexion Google indisponible ici. Saisissez votre adresse e-mail.";
+    return;
+  }
+  try{ localStorage.setItem("ps_google_email_demande", SOURCE_GOOGLE_INSCRIPTION); }catch(e){}
+  const popup = window.open("about:blank", "prime_service_google", "width=520,height=640");
+  if(!popup){
+    if(zoneStatut) zoneStatut.textContent = "❌ La fenêtre Google a été bloquée. Autorisez les fenêtres ou saisissez votre adresse.";
+    return;
+  }
+  if(zoneStatut) zoneStatut.textContent = "⏳ Choisissez votre compte Google dans la fenêtre qui s'ouvre...";
+  if(ecouteGoogleEmailInscription) window.removeEventListener("message", ecouteGoogleEmailInscription);
+  ecouteGoogleEmailInscription = function(evenement){
+    if(evenement.origin !== window.location.origin) return;
+    const donnees = evenement.data || {};
+    if(donnees.type !== "prime-service-google-email") return;
+    window.removeEventListener("message", ecouteGoogleEmailInscription);
+    ecouteGoogleEmailInscription = null;
+    traiterRetourGoogleInscription(donnees);
+  };
+  window.addEventListener("message", ecouteGoogleEmailInscription);
+  const retour = new URL("auth-google.html", window.location.href).href;
+  supabaseClient.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: retour, skipBrowserRedirect: true },
+  }).then(({ data, error }) => {
+    const url = data && data.url;
+    if(error || !url){
+      try{ popup.close(); }catch(e){}
+      if(zoneStatut) zoneStatut.textContent = "❌ Connexion Google impossible. Saisissez votre adresse e-mail.";
+      return;
+    }
+    try{
+      popup.location.href = url;
+    }catch(e){
+      try{ popup.close(); }catch(e2){}
+      if(zoneStatut) zoneStatut.textContent = "❌ Connexion Google impossible. Saisissez votre adresse e-mail.";
+    }
+  }).catch(() => {
+    try{ popup.close(); }catch(e){}
+    if(zoneStatut) zoneStatut.textContent = "❌ Connexion Google impossible. Saisissez votre adresse e-mail.";
+  });
+}
+
+window.addEventListener("storage", (evenement) => {
+  if(evenement.key !== "ps_google_email_retour" || !evenement.newValue) return;
+  try{
+    const donnees = JSON.parse(evenement.newValue);
+    if(!donnees || donnees.source !== SOURCE_GOOGLE_INSCRIPTION) return;
+    if(!donnees.ts || Date.now() - Number(donnees.ts) > 5 * 60 * 1000) return;
+    try{ localStorage.removeItem("ps_google_email_retour"); }catch(e){}
+    traiterRetourGoogleInscription(donnees);
+  }catch(e){}
+});
+
+(function recupererRetourGoogleInscription(){
+  try{
+    const brut = localStorage.getItem("ps_google_email_retour");
+    if(!brut) return;
+    const donnees = JSON.parse(brut);
+    if(!donnees || donnees.source !== SOURCE_GOOGLE_INSCRIPTION) return;
+    if(!donnees.ts || Date.now() - Number(donnees.ts) > 5 * 60 * 1000) return;
+    localStorage.removeItem("ps_google_email_retour");
+    traiterRetourGoogleInscription(donnees);
+  }catch(e){}
+})();
 
 (function initSecoursNotificationInscription(){
   try{

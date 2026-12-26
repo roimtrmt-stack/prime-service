@@ -174,6 +174,7 @@
   body { overscroll-behavior-y: contain; overflow-x: hidden; }
   input, textarea, select { font-size: 16px !important; }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3" integrity="sha384-l8ah+VgaWtk1mvOe9VC+OirC6qHFF4yH7l7mKRidV9MSti3E9F463bMp6ZVN4kuC" crossorigin="anonymous" defer></script>
 </head>
 <body>
 
@@ -330,6 +331,10 @@
       </p>
       <input id="champEmailSecours" class="champ" type="email" inputmode="email"
              autocomplete="email" placeholder="Ex : boutique@gmail.com">
+      <button class="btn-neutre" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;" onclick="emailDepuisGoogleSecours()">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" style="width:18px;height:18px;">
+        Prendre mon adresse Gmail
+      </button>
       <button class="btn-neutre" style="width:100%;" onclick="enregistrerEmailSecours()">💾 Enregistrer l'e-mail</button>
       <p id="statutEmail" class="zonne-statut"></p>
     </div>
@@ -395,6 +400,16 @@
   "use strict";
 
   var FONCTION_ACCES = "https://kfxalpvbtbvkncztjwzc.supabase.co/functions/v1/acces-boutiquier";
+  var SUPABASE_URL = "https://kfxalpvbtbvkncztjwzc.supabase.co";
+  var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeGFscHZidGJ2a25jenRqd3pjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxNTE2MDgsImV4cCI6MjA5OTcyNzYwOH0.bO1aExLXi1XTCNPMe98h0BFZrOHSM_bII_4WFX5ZPpg";
+  var clientAuthGoogle = null;
+  function obtenirClientAuthGoogle(){
+    if(clientAuthGoogle) return clientAuthGoogle;
+    try{
+      if(window.supabase) clientAuthGoogle = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }catch(e){}
+    return clientAuthGoogle;
+  }
   var CLE_SESSION_BOUTIQUIER = "ps_mode_boutiquier";
   var PRIX_MINIMUM = 1000;
   var STOCK_MAX = 9999;
@@ -1299,6 +1314,95 @@
       .catch(function(erreur){ statut("❌ " + erreur.message, "#dc2626", "statutEmail"); });
   }
 
+  /* Récupère l'adresse Gmail du boutiquier via le sélecteur de compte Google,
+     dans une fenêtre séparée : le formulaire reste intact. */
+  var SOURCE_GOOGLE_SECOURS = "mes-articles";
+  var ecouteGoogleSecours = null;
+
+  function appliquerEmailGoogleSecours(email, erreur){
+    if(!email){
+      statut("❌ " + (erreur || "Adresse Google introuvable. Saisissez votre e-mail."), "#dc2626", "statutEmail");
+      return;
+    }
+    var champ = document.getElementById("champEmailSecours");
+    if(champ) champ.value = email;
+    statut("✅ Adresse Gmail récupérée : " + email + ". Appuyez sur « Enregistrer l’e-mail » pour confirmer.", "#ea580c", "statutEmail");
+  }
+
+  function traiterRetourGoogleSecours(donnees){
+    if(!donnees || typeof donnees !== "object") return;
+    if(donnees.source !== SOURCE_GOOGLE_SECOURS) return;
+    if(!donnees.email && !donnees.erreur) return;
+    appliquerEmailGoogleSecours(String(donnees.email || ""), String(donnees.erreur || ""));
+  }
+
+  function emailDepuisGoogleSecours(){
+    var clientGoogle = obtenirClientAuthGoogle();
+    if(!clientGoogle){
+      statut("❌ Connexion Google indisponible ici. Saisissez votre e-mail.", "#dc2626", "statutEmail");
+      return;
+    }
+    try{ localStorage.setItem("ps_google_email_demande", SOURCE_GOOGLE_SECOURS); }catch(e){}
+    var popup = window.open("about:blank", "prime_service_google", "width=520,height=640");
+    if(!popup){
+      statut("❌ La fenêtre Google a été bloquée. Autorisez les fenêtres ou saisissez votre e-mail.", "#dc2626", "statutEmail");
+      return;
+    }
+    statut("⏳ Choisissez votre compte Google dans la fenêtre...", "#475569", "statutEmail");
+    if(ecouteGoogleSecours) window.removeEventListener("message", ecouteGoogleSecours);
+    ecouteGoogleSecours = function(evenement){
+      if(evenement.origin !== window.location.origin) return;
+      var donnees = evenement.data || {};
+      if(donnees.type !== "prime-service-google-email") return;
+      window.removeEventListener("message", ecouteGoogleSecours);
+      ecouteGoogleSecours = null;
+      traiterRetourGoogleSecours(donnees);
+    };
+    window.addEventListener("message", ecouteGoogleSecours);
+    var retour = new URL("auth-google.html", window.location.href).href;
+    clientGoogle.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: retour, skipBrowserRedirect: true }
+    }).then(function(resultat){
+      var url = resultat && resultat.data && resultat.data.url;
+      if(!url || (resultat && resultat.error)){
+        try{ popup.close(); }catch(e){}
+        statut("❌ Connexion Google impossible. Saisissez votre e-mail.", "#dc2626", "statutEmail");
+        return;
+      }
+      try{ popup.location.href = url; }catch(e){
+        try{ popup.close(); }catch(e2){}
+        statut("❌ Connexion Google impossible. Saisissez votre e-mail.", "#dc2626", "statutEmail");
+      }
+    }).catch(function(){
+      try{ popup.close(); }catch(e){}
+      statut("❌ Connexion Google impossible. Saisissez votre e-mail.", "#dc2626", "statutEmail");
+    });
+  }
+
+  window.addEventListener("storage", function(evenement){
+    if(evenement.key !== "ps_google_email_retour" || !evenement.newValue) return;
+    try{
+      var donnees = JSON.parse(evenement.newValue);
+      if(!donnees || donnees.source !== SOURCE_GOOGLE_SECOURS) return;
+      if(!donnees.ts || Date.now() - Number(donnees.ts) > 5 * 60 * 1000) return;
+      try{ localStorage.removeItem("ps_google_email_retour"); }catch(e){}
+      traiterRetourGoogleSecours(donnees);
+    }catch(e){}
+  });
+
+  (function recupererRetourGoogleSecours(){
+    try{
+      var brut = localStorage.getItem("ps_google_email_retour");
+      if(!brut) return;
+      var donnees = JSON.parse(brut);
+      if(!donnees || donnees.source !== SOURCE_GOOGLE_SECOURS) return;
+      if(!donnees.ts || Date.now() - Number(donnees.ts) > 5 * 60 * 1000) return;
+      localStorage.removeItem("ps_google_email_retour");
+      traiterRetourGoogleSecours(donnees);
+    }catch(e){}
+  })();
+
   function deconnecter(){
     if(!confirm("Quitter le mode boutiquier sur ce téléphone ?")) return;
     try{ localStorage.removeItem(CLE_SESSION_BOUTIQUIER); }catch(e){}
@@ -1344,6 +1448,7 @@
   window.cacherCode = cacherCode;
   window.deconnecter = deconnecter;
   window.enregistrerEmailSecours = enregistrerEmailSecours;
+  window.emailDepuisGoogleSecours = emailDepuisGoogleSecours;
   window.regenererCode = regenererCode;
   window.ouvrirRecuperation = ouvrirRecuperation;
   window.demanderCodeSecours = demanderCodeSecours;

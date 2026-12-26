@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime Service — Connexion Google</title>
+<meta name="robots" content="noindex">
+<style>
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f6f6f7;color:#1a1a1a;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;box-sizing:border-box;text-align:center;}
+  .boite{background:#fff;border:1px solid #d9d9d9;border-radius:14px;padding:24px;max-width:360px;width:100%;}
+  .rond{width:34px;height:34px;border:3px solid #e5e7eb;border-top-color:#2563eb;border-radius:50%;margin:0 auto 14px;animation:tourner .8s linear infinite;}
+  @keyframes tourner{to{transform:rotate(360deg)}}
+  p{font-size:14px;color:#475569;margin:0;line-height:1.5;}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3" integrity="sha384-l8ah+VgaWtk1mvOe9VC+OirC6qHFF4yH7l7mKRidV9MSti3E9F463bMp6ZVN4kuC" crossorigin="anonymous"></script>
+</head>
+<body>
+<div class="boite">
+  <div class="rond" id="rond"></div>
+  <p id="message">Connexion Google en cours…</p>
+</div>
+<script>
+/* Page de retour du sélecteur de compte Google. Elle transmet uniquement
+   l'adresse e-mail choisie à la page Prime Service qui a ouvert la fenêtre,
+   puis se ferme. Aucune session Google n'est conservée dans le navigateur. */
+(function(){
+  "use strict";
+  var SUPABASE_URL = "https://kfxalpvbtbvkncztjwzc.supabase.co";
+  var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeGFscHZidGJ2a25jenRqd3pjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxNTE2MDgsImV4cCI6MjA5OTcyNzYwOH0.bO1aExLXi1XTCNPMe98h0BFZrOHSM_bII_4WFX5ZPpg";
+  var CLE_DEMANDE = "ps_google_email_demande";
+  var CLE_RETOUR = "ps_google_email_retour";
+  var fini = false;
+  var source = "";
+  try{ source = localStorage.getItem(CLE_DEMANDE) || ""; }catch(e){}
+
+  function messageTexte(texte){
+    var el = document.getElementById("message");
+    if(el) el.textContent = texte;
+  }
+
+  function terminer(email, erreur){
+    if(fini) return;
+    fini = true;
+    var rond = document.getElementById("rond");
+    if(rond) rond.style.display = "none";
+    messageTexte(email ? "Connexion réussie. Vous pouvez fermer cette fenêtre." : (erreur || "Connexion Google impossible."));
+    var donnees = {
+      type: "prime-service-google-email",
+      source: source,
+      email: email || "",
+      erreur: erreur || ""
+    };
+    try{
+      localStorage.setItem(CLE_RETOUR, JSON.stringify({
+        source: source,
+        email: donnees.email,
+        erreur: donnees.erreur,
+        ts: Date.now()
+      }));
+    }catch(e){}
+    try{ localStorage.removeItem(CLE_DEMANDE); }catch(e){}
+    try{
+      if(window.opener && !window.opener.closed){
+        window.opener.postMessage(donnees, window.location.origin);
+      }
+    }catch(e){}
+    setTimeout(function(){ try{ window.close(); }catch(e){} }, 600);
+  }
+
+  var params = new URLSearchParams(
+    (window.location.search.replace(/^\?/, "") + "&" + window.location.hash.replace(/^#/, "")).replace(/^&/, "")
+  );
+  var erreurUrl = params.get("error_description") || params.get("error");
+  if(erreurUrl){
+    terminer("", "Connexion Google annulée ou refusée.");
+    return;
+  }
+
+  try{
+    var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: true }
+    });
+    client.auth.getSession().then(function(resultat){
+      var session = resultat && resultat.data && resultat.data.session;
+      if(session){
+        terminer((session.user && session.user.email) || "", "");
+        return;
+      }
+      // Le SDK peut finir l'échange du code juste après le chargement.
+      setTimeout(function(){
+        client.auth.getSession().then(function(resultat2){
+          var session2 = resultat2 && resultat2.data && resultat2.data.session;
+          var email2 = session2 && session2.user && session2.user.email;
+          if(email2) terminer(email2, "");
+          else terminer("", "Adresse Google introuvable. Saisissez votre adresse e-mail.");
+        }).catch(function(){
+          terminer("", "Connexion Google impossible. Saisissez votre adresse e-mail.");
+        });
+      }, 1200);
+    }).catch(function(){
+      terminer("", "Connexion Google impossible. Saisissez votre adresse e-mail.");
+    });
+    // Filet de sécurité : si la session arrive par l'événement.
+    client.auth.onAuthStateChange(function(_evenement, session){
+      if(session && session.user && session.user.email) terminer(session.user.email, "");
+    });
+  }catch(e){
+    terminer("", "Connexion Google impossible. Saisissez votre adresse e-mail.");
+  }
+})();
+</script>
+</body>
+</html>
