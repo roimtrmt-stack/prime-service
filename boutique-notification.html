@@ -247,16 +247,20 @@
     function showAcknowledged() {
       acknowledged = true;
       box.className = "alerte success";
-      box.textContent = "✅ Merci. La commande est marquée comme vue et les relances sont arrêtées. Fermeture...";
+      box.textContent = "✅ Merci. La commande est marquée comme vue et les relances sont arrêtées. Retour à l'accueil...";
       button.disabled = true;
       button.textContent = "✅ COMMANDE VUE";
       counter.hidden = true;
       if (countdownTimer) clearInterval(countdownTimer);
-      // Referme automatiquement cet onglet pour ne pas le laisser ouvert inutilement.
-      // Ne fonctionne que si le navigateur considère cet onglet comme ouvert par script
-      // (c'est le cas ici, ouvert depuis la notification) ; sinon, rien ne se passe et
-      // la page reste affichée normalement, sans erreur visible pour l'utilisateur.
-      setTimeout(() => { try { window.close(); } catch { /* pas grave si refusé */ } }, 1800);
+      // Retour à l'accueil du site après la validation. Dans le site ajouté à
+      // l'écran d'accueil, window.close() ne ferme pas la fenêtre : la page
+      // restait bloquée sur les détails de la commande. On remplace donc la
+      // page par l'accueil (le navigateur y va aussi dans l'onglet ouvert par
+      // la notification).
+      setTimeout(() => {
+        try { window.location.replace(new URL("index.html", window.location.href).href); }
+        catch { window.location.href = "index.html"; }
+      }, 1500);
     }
 
     function expirePage() {

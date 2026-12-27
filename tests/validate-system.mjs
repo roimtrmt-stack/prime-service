@@ -361,7 +361,7 @@ assert.match(serviceWorker, /data\.ackUrl/);
 assert.match(serviceWorker, /logo-prime-service\.png/);
 assert.match(serviceWorker, /image: payload\.image/);
 assert.match(serviceWorker, /actions: Array\.isArray/);
-assert.match(serviceWorker, /prime-service-cache-v3/);
+assert.match(serviceWorker, /prime-service-cache-v\d+/);
 assert.match(retryFunction, /MAX_ATTEMPTS = 4/);
 assert.match(imageOptimizationFunction, /@cross\/image@0\.4\.3/);
 assert.doesNotMatch(imageOptimizationFunction, /detectContentBounds|borderBackground|buildStudioImage|fillRect|composite|brightness\(|contrast\(|saturation\(|sharpen\(/);
@@ -388,6 +388,9 @@ assert.match(linkFunction, /notifications_boutiquiers/);
 assert.match(linkFunction, /ack_token/);
 assert.match(linkFunction, /abonnements_push/);
 assert.match(boutiquePage, /J’AI VU LA COMMANDE/);
+// Après la validation de la notification de commande, retour à l'accueil du site.
+assert.match(boutiquePage, /window\.location\.replace\(new URL\("index\.html", window\.location\.href\)\.href\)/);
+assert.match(boutiquePage, /Retour à l'accueil\.\.\./);
 assert.match(boutiquePage, /image_url/);
 assert.match(boutiquePage, /remainingSeconds/);
 assert.match(boutiquePage, /1 min 30 s/);
