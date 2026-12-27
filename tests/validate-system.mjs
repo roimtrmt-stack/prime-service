@@ -173,6 +173,23 @@ assert.match(inscriptionPage, /prix: Number\(articleData\.prixSaisi\),\s*commiss
 assert.match(orderFunction, /const prixAffiche = price;/);
 assert.doesNotMatch(orderFunction, /commission: commissionTotale/);
 assert.doesNotMatch(index, /from\("produits"\)\.select\("\*"\)/);
+// La commission est aussi masquée dans l'accès public à la base : les rôles
+// anon et authenticated ne peuvent lire que les colonnes publiques des
+// articles (la commission reste lisible par les fonctions serveur).
+const masquerCommissionMigration = await read("supabase/migrations/202612270002_masquer_commission_acces_public.sql");
+assert.match(masquerCommissionMigration, /revoke select on table public\.produits from public, anon, authenticated;/);
+const blocGrantPublic = masquerCommissionMigration.slice(
+  masquerCommissionMigration.indexOf("grant select ("),
+  masquerCommissionMigration.indexOf(") on table public.produits to anon, authenticated;"),
+);
+assert.ok(blocGrantPublic.length > 0, "liste des colonnes publiques accordées présente");
+const colonnesPubliques = blocGrantPublic.slice(blocGrantPublic.indexOf("(") + 1).split(",").map((c) => c.trim());
+for (const colonne of ["id", "created_at", "nom", "prix", "categorie_id", "sous_categorie_id", "adresse", "lat", "lng", "image_url", "telephone", "stock", "nom_boutique", "masque", "telephone_boutique", "nom_boutiquier"]) {
+  assert.ok(colonnesPubliques.includes(colonne), `colonne publique accordée : ${colonne}`);
+}
+assert.ok(!colonnesPubliques.includes("commission"), "la commission n'est pas accordée aux rôles publics");
+assert.match(masquerCommissionMigration, /\) on table public\.produits to anon, authenticated;/);
+assert.doesNotMatch(index, /from\("produits"\)\s*\.select\("[^"]*\bcommission\b/);
 assert.match(index, /function construireLienGoogleMaps/);
 assert.match(index, /function lienCarteGoogleMapsHtml/);
 // Historique des achats : mise en page carte structurée (en-tête, client, quartier, carte, articles, boutiques)
