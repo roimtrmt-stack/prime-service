@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prime Service — Mes articles</title>
+<link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#c2410c">
 <style>
   :root{
@@ -418,26 +419,91 @@
   // La base n'en connaît que l'empreinte (voir acces-boutiquier).
   var CLE_APPAREIL = "ps_appareil_boutique";
 
+  /* Stockage persistant doublé d'un cookie de secours. Dans le site ajouté à
+     l'écran d'accueil (application installée), le stockage local peut être
+     vide ou effacé à la fermeture : le cookie de secours garde la session et
+     le jeton d'appareil, pour que le téléphone reste reconnu comme dans le
+     navigateur. */
+  var PREFIXE_COOKIE_SECOURS = "ps_secours_";
+
+  function nomCookieSecours(cle){ return PREFIXE_COOKIE_SECOURS + cle; }
+
+  function ecrireCookieSecours(cle, valeur){
+    try{
+      document.cookie = nomCookieSecours(cle) + "=" + encodeURIComponent(valeur) +
+        "; path=/; max-age=63072000; SameSite=Lax" +
+        (window.location.protocol === "https:" ? "; Secure" : "");
+    }catch(e){}
+  }
+
+  function lireCookieSecours(cle){
+    try{
+      var nom = nomCookieSecours(cle);
+      var morceaux = (document.cookie || "").split(";");
+      for(var i = 0; i < morceaux.length; i++){
+        var morceau = morceaux[i].replace(/^\s+/, "");
+        if(morceau.indexOf(nom + "=") === 0){
+          return decodeURIComponent(morceau.slice(nom.length + 1));
+        }
+      }
+    }catch(e){}
+    return null;
+  }
+
+  function lireStockagePersistant(cle){
+    var valeur = null;
+    try{ valeur = localStorage.getItem(cle); }catch(e){}
+    if(valeur) return valeur;
+    var secours = lireCookieSecours(cle);
+    if(secours){
+      try{ localStorage.setItem(cle, secours); }catch(e){}
+      return secours;
+    }
+    return null;
+  }
+
+  function ecrireStockagePersistant(cle, valeur){
+    try{ localStorage.setItem(cle, valeur); }catch(e){}
+    ecrireCookieSecours(cle, valeur);
+  }
+
+  function supprimerStockagePersistant(cle){
+    try{ localStorage.removeItem(cle); }catch(e){}
+    try{
+      document.cookie = nomCookieSecours(cle) + "=; path=/; max-age=0; SameSite=Lax" +
+        (window.location.protocol === "https:" ? "; Secure" : "");
+    }catch(e){}
+  }
+
+  function cleBoutiqueCanonique(nom){
+    return String(nom || "").trim().toLocaleLowerCase("fr-FR").replace(/\s+/g, " ");
+  }
+
   var session = lireSession();
   var articles = [];
 
   function lireSession(){
     try{
-      var brut = localStorage.getItem(CLE_SESSION_BOUTIQUIER);
+      var brut = lireStockagePersistant(CLE_SESSION_BOUTIQUIER);
       if(!brut) return null;
       var objet = JSON.parse(brut);
       if(!objet || !objet.nom_affiche || !objet.telephone) return null;
+      // Anciennes sessions : le nom canonique manquait (l'accueil s'en sert
+      // pour reconnaître la boutique).
+      if(!objet.nom_cle) objet.nom_cle = cleBoutiqueCanonique(objet.nom_affiche);
       return objet;
     }catch(e){ return null; }
   }
 
   function enregistrerSession(){
-    try{ localStorage.setItem(CLE_SESSION_BOUTIQUIER, JSON.stringify(session)); }catch(e){}
+    if(!session) return;
+    if(!session.nom_cle && session.nom_affiche) session.nom_cle = cleBoutiqueCanonique(session.nom_affiche);
+    ecrireStockagePersistant(CLE_SESSION_BOUTIQUIER, JSON.stringify(session));
   }
 
   function lireJetonAppareil(){
     try{
-      var brut = localStorage.getItem(CLE_APPAREIL);
+      var brut = lireStockagePersistant(CLE_APPAREIL);
       if(!brut) return "";
       var objet = JSON.parse(brut);
       if(!objet || !objet.jeton) return "";
@@ -448,13 +514,11 @@
 
   function memoriserJetonAppareil(jeton){
     if(!jeton || !session) return;
-    try{
-      localStorage.setItem(CLE_APPAREIL, JSON.stringify({ nom: String(session.nom_affiche), jeton: String(jeton) }));
-    }catch(e){}
+    ecrireStockagePersistant(CLE_APPAREIL, JSON.stringify({ nom: String(session.nom_affiche), jeton: String(jeton) }));
   }
 
   function effacerJetonAppareil(){
-    try{ localStorage.removeItem(CLE_APPAREIL); }catch(e){}
+    supprimerStockagePersistant(CLE_APPAREIL);
   }
 
   function nomAppareil(){
@@ -507,6 +571,7 @@
           return;
         }
         session = {
+          nom_cle: cleBoutiqueCanonique(resultat.nom_affiche),
           nom_affiche: resultat.nom_affiche,
           telephone: tel,
           telephone_masque: resultat.telephone_masque
@@ -537,6 +602,7 @@
     })
       .then(function(resultat){
         session = {
+          nom_cle: cleBoutiqueCanonique(resultat.nom_affiche),
           nom_affiche: resultat.nom_affiche,
           telephone: tel,
           telephone_masque: resultat.telephone_masque,
@@ -1405,7 +1471,7 @@
 
   function deconnecter(){
     if(!confirm("Quitter le mode boutiquier sur ce téléphone ?")) return;
-    try{ localStorage.removeItem(CLE_SESSION_BOUTIQUIER); }catch(e){}
+    supprimerStockagePersistant(CLE_SESSION_BOUTIQUIER);
     session = null;
     articles = [];
     montrer("ecranAccueil");

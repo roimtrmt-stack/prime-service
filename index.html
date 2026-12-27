@@ -1985,6 +1985,14 @@ window.addEventListener('orientationchange', function() {
         <a href="javascript:void(0)" onclick="activerManuellementBoutiquier()" style="font-size:12px;color:#2563eb;text-decoration:underline;">Vous avez déjà publié des articles ? Cliquez ici</a>
       </div>
 
+      <!-- Entrée permanente vers l'espace boutiquier : utile dans le site
+           ajouté à l'écran d'accueil, où les souvenirs de publication du
+           navigateur ne sont pas toujours présents. L'accès reste protégé
+           par le code de la boutique. -->
+      <p id="lienEspaceBoutiquier" style="margin:12px 0 0;font-size:12px;color:#475569;">
+        🛍️ Vous avez déjà une boutique ? <a href="mes-articles.html" style="color:#2563eb;font-weight:600;text-decoration:underline;">Ouvrir mon espace boutiquier</a>
+      </p>
+
       <!-- Le lien public « Vous êtes boutiquier ? » a été retiré : le mode
            boutiquier s'ouvre automatiquement sur l'appareil de publication
            quand la boutique dépasse 5 articles (ou via l'espace admin). -->
@@ -2667,6 +2675,20 @@ const dejaInstallee =
   window.matchMedia("(display-mode: standalone)").matches ||
   window.navigator.standalone === true; // ancien Safari iOS
 
+// Vrai dans le site ajouté à l'écran d'accueil (application installée).
+function estApplicationInstallee(){
+  try{
+    return window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.matchMedia("(display-mode: minimal-ui)").matches ||
+      window.navigator.standalone === true; // ancien Safari iOS
+  }catch(e){ return false; }
+}
+
+// Clés de la session boutiquier (partagée entre l'accueil et mes-articles.html).
+const CLE_SESSION_BOUTIQUIER = "ps_mode_boutiquier";
+const PREFIXE_COOKIE_SECOURS = "ps_secours_";
+
 if(dejaInstallee){
   const bloc = document.querySelector(".bloc-installer");
   if(bloc) bloc.style.display = "none";
@@ -3109,7 +3131,11 @@ function copierLienClientDepuisAccueil(){
 async function verifierEspaceBoutiquierSurAccueil(){
   const bloc = document.getElementById("blocBoutonPartageBoutiquier");
   const lienManuel = document.getElementById("lienActiverBoutiquier");
-  const nomBoutique = (localStorage.getItem("ps_boutique_nom") || "").trim();
+  // Le nom vient aussi de la session boutiquier (code saisi dans le site
+  // ajouté à l'écran d'accueil, où les souvenirs du navigateur manquent).
+  const sessionBoutique = sessionBoutiquier();
+  const nomBoutique = (localStorage.getItem("ps_boutique_nom") || "").trim() ||
+    (sessionBoutique ? sessionBoutique.nom_affiche : "");
   const aPublie = localStorage.getItem("ps_a_publie");
   if(!bloc || (!nomBoutique && aPublie !== "true")){
     // Aucun souvenir de publication sur cet appareil : tout caché.
@@ -3142,7 +3168,7 @@ async function verifierEspaceBoutiquierSurAccueil(){
     localStorage.removeItem("ps_a_publie");
     localStorage.removeItem("ps_boutique_nom");
     localStorage.removeItem("ps_boutique_telephone");
-    try{ localStorage.removeItem(CLE_SESSION_BOUTIQUIER); }catch(e){}
+    effacerSessionBoutiquier();
     majBandeauBoutiquier();
     bloc.style.display = "none";
     if(lienManuel) lienManuel.style.display = "none";
@@ -4341,6 +4367,52 @@ const DUREE_VERROUILLAGE_CLIENT_MERCI_MS = 5 * 60 * 1000 + 30 * 1000;
 let minuterieVerrouillageClientMerci = null;
 let etatVerrouillageClientMerci = null;
 
+/* Site ajouté à l'écran d'accueil : après une commande, pas de blocage de
+   5 minutes 30 (sans bouton « précédent », le client restait bloqué sur la
+   confirmation). La confirmation s'affiche quelques secondes, puis le site
+   revient tout seul à l'accueil. Dans le navigateur, le verrou existant
+   reste inchangé. */
+const DELAI_RETOUR_ACCUEIL_APPLI_MS = 6000;
+let minuterieRetourAccueilAppli = null;
+
+function arreteRetourAccueilAutomatiqueInstallee(){
+  if(minuterieRetourAccueilAppli){
+    clearInterval(minuterieRetourAccueilAppli);
+    minuterieRetourAccueilAppli = null;
+  }
+}
+
+function retourAccueilApresCommandeApplication(){
+  arreteRetourAccueilAutomatiqueInstallee();
+  if(minuterieVerrouillageClientMerci){
+    clearInterval(minuterieVerrouillageClientMerci);
+    minuterieVerrouillageClientMerci = null;
+  }
+  etatVerrouillageClientMerci = null;
+  effacerVerrouillageClientMerci();
+  document.body.classList.remove("merci-client-verrouillee");
+  try{ history.replaceState({ vue: "accueil" }, ""); }catch(e){}
+  afficherAccueil(false);
+  window.scrollTo(0, 0);
+}
+
+function lancerRetourAccueilAutomatiqueInstallee(){
+  arreteRetourAccueilAutomatiqueInstallee();
+  const fin = Date.now() + DELAI_RETOUR_ACCUEIL_APPLI_MS;
+  const compteur = document.getElementById("compteurPageMerci");
+  const tic = () => {
+    const reste = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
+    if(compteur && reste > 0){
+      compteur.textContent = "✅ Commande enregistrée. Retour à l'accueil dans " + reste + " s…";
+    }
+    if(reste <= 0) retourAccueilApresCommandeApplication();
+  };
+  tic();
+  if(minuterieRetourAccueilAppli === null && Date.now() < fin){
+    minuterieRetourAccueilAppli = setInterval(tic, 250);
+  }
+}
+
 function lireVerrouillageClientMerci(){
   try{
     const brut = sessionStorage.getItem(CLE_VERROUILLAGE_CLIENT_MERCI);
@@ -4385,6 +4457,7 @@ function confirmerRetourAccueilDepuisMerci(event){
     afficherMessageVerrouillageMerci();
     return false;
   }
+  arreteRetourAccueilAutomatiqueInstallee();
   // Confirmation directe sans boite de dialogue bloquante
   afficherAccueil();
   return true;
@@ -4459,6 +4532,13 @@ function activerVerrouillageClientMerci(expireAt){
 }
 
 function restaurerPageMerciClient(){
+  if(estApplicationInstallee()){
+    // Application installée : jamais de blocage sur la confirmation.
+    etatVerrouillageClientMerci = null;
+    effacerVerrouillageClientMerci();
+    document.body.classList.remove("merci-client-verrouillee");
+    return;
+  }
   const verrou = lireVerrouillageClientMerci();
   if(!verrou || !verrou.payload) return;
   const p = verrou.payload;
@@ -4548,7 +4628,8 @@ function afficherPageMerci(paiement, montant, envoyeeHorsLigne = false, latClien
       articles: Array.isArray(b && b.articles) ? b.articles.map(String).slice(0, 30) : [],
     }))
     .slice(0, 30);
-  sauvegarderVerrouillageClientMerci(expireAt, {
+  const retourAutoInstallee = estApplicationInstallee();
+  if(!retourAutoInstallee) sauvegarderVerrouillageClientMerci(expireAt, {
     paiement,
     montant: Number(montant) || 0,
     boutiques: boutiquesRegroupees,
@@ -4708,10 +4789,19 @@ function afficherPageMerci(paiement, montant, envoyeeHorsLigne = false, latClien
 
   document.getElementById("btnRetour").style.display = "none";
 
-  // La page de confirmation devient l’écran principal pendant le verrouillage.
-  history.replaceState({ vue: "merci", merciVerrouillee: true }, "");
-  history.pushState({ vue: "merci", merciVerrouillee: true, sentinelle: true }, "");
-  activerVerrouillageClientMerci(expireAt);
+  if(retourAutoInstallee){
+    // Site ajouté à l'écran d'accueil : pas de blocage, le bouton reste
+    // utilisable et le retour à l'accueil se fait tout seul.
+    effacerVerrouillageClientMerci();
+    document.body.classList.remove("merci-client-verrouillee");
+    history.replaceState({ vue: "merci" }, "");
+    lancerRetourAccueilAutomatiqueInstallee();
+  } else {
+    // La page de confirmation devient l’écran principal pendant le verrouillage.
+    history.replaceState({ vue: "merci", merciVerrouillee: true }, "");
+    history.pushState({ vue: "merci", merciVerrouillee: true, sentinelle: true }, "");
+    activerVerrouillageClientMerci(expireAt);
+  }
   if(!envoyeeHorsLigne && !estRestauration){
     afficherNotificationCommandeClient({
       commandId,
@@ -8172,14 +8262,93 @@ function detecterAccesAdminSecret() {
    boutique, et jamais le numéro (verrouillé côté code ET côté serveur).
    ===================================================================== */
 
-const CLE_SESSION_BOUTIQUIER = "ps_mode_boutiquier";
+/* Stockage persistant doublé d'un cookie de secours. Dans le site ajouté à
+   l'écran d'accueil, le stockage local peut être vide ou effacé à la
+   fermeture : le cookie garde la session boutiquier pour que le téléphone
+   reste reconnu, comme dans le navigateur. */
+function ecrireCookieSecours(cle, valeur){
+  try{
+    document.cookie = PREFIXE_COOKIE_SECOURS + cle + "=" + encodeURIComponent(valeur) +
+      "; path=/; max-age=63072000; SameSite=Lax" +
+      (window.location.protocol === "https:" ? "; Secure" : "");
+  }catch(e){}
+}
 
+function lireCookieSecours(cle){
+  try{
+    const nom = PREFIXE_COOKIE_SECOURS + cle;
+    const morceaux = (document.cookie || "").split(";");
+    for(const morceauBrut of morceaux){
+      const morceau = morceauBrut.replace(/^\s+/, "");
+      if(morceau.indexOf(nom + "=") === 0){
+        return decodeURIComponent(morceau.slice(nom.length + 1));
+      }
+    }
+  }catch(e){}
+  return null;
+}
+
+function lireStockagePersistant(cle){
+  let valeur = null;
+  try{ valeur = localStorage.getItem(cle); }catch(e){}
+  if(valeur) return valeur;
+  const secours = lireCookieSecours(cle);
+  if(secours){
+    try{ localStorage.setItem(cle, secours); }catch(e){}
+    return secours;
+  }
+  return null;
+}
+
+function ecrireStockagePersistant(cle, valeur){
+  try{ localStorage.setItem(cle, valeur); }catch(e){}
+  ecrireCookieSecours(cle, valeur);
+}
+
+function supprimerStockagePersistant(cle){
+  try{ localStorage.removeItem(cle); }catch(e){}
+  try{
+    document.cookie = PREFIXE_COOKIE_SECOURS + cle + "=; path=/; max-age=0; SameSite=Lax" +
+      (window.location.protocol === "https:" ? "; Secure" : "");
+  }catch(e){}
+}
+
+/* La session boutiquier est partagée entre mes-articles.html et l'accueil.
+   Elle peut venir de l'une des deux pages : on accepte les deux formats. */
 function sessionBoutiquier(){
   try{
-    const donnees = JSON.parse(localStorage.getItem(CLE_SESSION_BOUTIQUIER) || "null");
-    if(!donnees || !donnees.telephone || !donnees.nom_cle) return null;
-    return donnees;
+    const donnees = JSON.parse(lireStockagePersistant(CLE_SESSION_BOUTIQUIER) || "null");
+    if(!donnees || !donnees.telephone) return null;
+    const nomAffiche = donnees.nom_affiche || donnees.nom_cle || "";
+    if(!nomAffiche) return null;
+    return {
+      nom_cle: donnees.nom_cle || cleBoutiqueCanonique(nomAffiche),
+      nom_affiche: nomAffiche,
+      telephone: donnees.telephone,
+      telephone_masque: donnees.telephone_masque || "",
+      code: donnees.code || "",
+    };
   }catch(e){ return null; }
+}
+
+function ecrireSessionBoutiquier(donnees){
+  if(!donnees || !donnees.telephone) return;
+  const nomAffiche = donnees.nom_affiche || donnees.nom_cle || "";
+  if(!nomAffiche) return;
+  const existante = sessionBoutiquier();
+  const memeBoutique = !!existante &&
+    cleBoutiqueCanonique(existante.nom_affiche) === cleBoutiqueCanonique(nomAffiche);
+  ecrireStockagePersistant(CLE_SESSION_BOUTIQUIER, JSON.stringify({
+    nom_cle: donnees.nom_cle || cleBoutiqueCanonique(nomAffiche),
+    nom_affiche: nomAffiche,
+    telephone: donnees.telephone,
+    telephone_masque: donnees.telephone_masque || (memeBoutique ? existante.telephone_masque : ""),
+    code: donnees.code || (memeBoutique ? existante.code : ""),
+  }));
+}
+
+function effacerSessionBoutiquier(){
+  supprimerStockagePersistant(CLE_SESSION_BOUTIQUIER);
 }
 
 /* Affiche le bandeau comme celui de l'admin : uniquement hors espace
@@ -8244,12 +8413,12 @@ async function activerEspaceBoutiquier(){
       statutAccesBoutiquier("❌ " + (resultat.message || "Accès non activé."), "#dc2626");
       return;
     }
-    localStorage.setItem(CLE_SESSION_BOUTIQUIER, JSON.stringify({
+    ecrireSessionBoutiquier({
       nom_cle: cleBoutiqueCanonique(nom),
       nom_affiche: resultat.nom_affiche,
       telephone: tel,
       telephone_masque: resultat.telephone_masque,
-    }));
+    });
     fermerAccesBoutiquier();
     majBandeauBoutiquier();
     // Le mode boutiquier s'ouvre désormais sur sa page dédiée.
@@ -8272,19 +8441,19 @@ async function verifierEligibiliteBoutiquierAuto(){
       telephone: (localStorage.getItem("ps_boutique_telephone") || "").trim(),
     });
     if(resultat.eligible){
-      localStorage.setItem(CLE_SESSION_BOUTIQUIER, JSON.stringify({
+      ecrireSessionBoutiquier({
         nom_cle: cleBoutiqueCanonique(nomPublication),
         nom_affiche: resultat.nom_affiche,
         telephone: (localStorage.getItem("ps_boutique_telephone") || "").trim(),
         telephone_masque: resultat.telephone_masque,
-      }));
+      });
       majBandeauBoutiquier();
     } else {
       const session = sessionBoutiquier();
       if(session && session.nom_cle === cleBoutiqueCanonique(nomPublication)){
         // La boutique est repassée sous le seuil (ou a été vidée) : la session
         // de CETTE boutique est retirée.
-        localStorage.removeItem(CLE_SESSION_BOUTIQUIER);
+        effacerSessionBoutiquier();
         majBandeauBoutiquier();
       }
     }
@@ -8315,7 +8484,7 @@ async function ouvrirPanneauBoutiquier(){
     const message = String(e?.message || "").toLowerCase();
     if(message.includes("article") || message.includes("boutique") || message.includes("numéro")){
       // Boutique repassée sous le seuil, vidée, ou session invalidée.
-      localStorage.removeItem(CLE_SESSION_BOUTIQUIER);
+      effacerSessionBoutiquier();
       majBandeauBoutiquier();
       fermerPanneauBoutiquier();
       ouvrirAccesBoutiquier();
@@ -8376,7 +8545,7 @@ async function enregistrerArticleBoutiquier(id){
 }
 
 function deconnexionBoutiquier(){
-  localStorage.removeItem(CLE_SESSION_BOUTIQUIER);
+  effacerSessionBoutiquier();
   majBandeauBoutiquier();
   fermerPanneauBoutiquier();
   fermerAccesBoutiquier();
@@ -8391,6 +8560,13 @@ try{
   majBandeauBoutiquier();
   rafraichirCacheBoutiquesBloquees();
 }catch(e){ console.warn("Initialisation bandeau/blocages impossible :", e); }
+
+// Le téléphone revient sur le site (ou l'application installée est reprise) :
+// on relit la session boutiquier pour reconnaître la boutique immédiatement.
+window.addEventListener("pageshow", () => { try{ majBandeauBoutiquier(); }catch(e){} });
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "visible"){ try{ majBandeauBoutiquier(); }catch(e){} }
+});
 </script>
 </body>
 </html>
