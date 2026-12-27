@@ -52,6 +52,18 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
   webpush.setVapidDetails("mailto:roimtrmt@gmail.com", VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 }
 const PRIX_MINIMUM = 1000;
+// Commission Prime Service (même règle que index.html / inscription.html /
+// envoyer-commande) : 8 % du prix affiché, arrondie au multiple de 100
+// supérieur, minimum 300 FCFA. Elle n'est jamais ajoutée au prix.
+const COMMISSION_MIN_FCFA = 300;
+const TAUX_COMMISSION_PCT = 8;
+function calculerCommissionPrimeService(prixBase: number): number {
+  const base = Math.max(0, Math.round(Number(prixBase) || 0));
+  if (base <= 0) return 0;
+  if (base < COMMISSION_MIN_FCFA) return COMMISSION_MIN_FCFA;
+  const multipleDe100 = Math.ceil((base * TAUX_COMMISSION_PCT) / 10000) * 100;
+  return Math.round(Math.min(Math.max(COMMISSION_MIN_FCFA, multipleDe100), base) / 100) * 100;
+}
 const SITE_ORIGIN = "https://roimtrmt-stack.github.io/prime-service";
 const ALLOWED_ORIGINS = new Set([
   "https://roimtrmt-stack.github.io",
@@ -1468,6 +1480,9 @@ Deno.serve(async (req: Request) => {
           return jsonResponse(req, { error: `Prix minimum ${PRIX_MINIMUM.toLocaleString("fr-FR")} FCFA` }, 400);
         }
         changements.prix = nouveauPrix;
+        // La commission est calculée à part (8 %, minimum 300 FCFA) : elle
+        // n'est jamais ajoutée au prix affiché, qui reste celui saisi ici.
+        changements.commission = calculerCommissionPrimeService(nouveauPrix);
       }
       if (body.stock !== undefined && body.stock !== null && body.stock !== "") {
         const nouveauStock = Math.round(Number(body.stock));
@@ -1671,6 +1686,9 @@ Deno.serve(async (req: Request) => {
           return jsonResponse(req, { error: `Prix minimum ${PRIX_MINIMUM.toLocaleString("fr-FR")} FCFA` }, 400);
         }
         changements.prix = nouveauPrix;
+        // La commission est calculée à part (8 %, minimum 300 FCFA) : elle
+        // n'est jamais ajoutée au prix affiché, qui reste celui saisi ici.
+        changements.commission = calculerCommissionPrimeService(nouveauPrix);
       }
       if (body.stock !== undefined && body.stock !== null && body.stock !== "") {
         const nouveauStock = Math.round(Number(body.stock));

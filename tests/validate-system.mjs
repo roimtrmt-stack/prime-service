@@ -164,7 +164,15 @@ assert.match(index, /COMMISSION_MIN_FCFA: 300/);
 assert.match(index, /function calculerCommissionPrimeService/);
 assert.doesNotMatch(index, /Paiement de la commission du site/);
 assert.match(index, /nettoyerNomArticleManuel/);
-assert.match(index, /prixBase \+ commission/);
+// Le prix affiché au client ne contient plus la commission : elle est calculée
+// à part (8 %, minimum 300) et reste interne (propriétaire et boutiquier).
+assert.doesNotMatch(index, /prixBase \+ commission/);
+assert.match(index, /const prix = prixBase;/);
+assert.match(index, /Prix affiché au client : \$\{prixBase\.toLocaleString/);
+assert.match(inscriptionPage, /prix: Number\(articleData\.prixSaisi\),\s*commission: calculerCommissionPrimeService/);
+assert.match(orderFunction, /const prixAffiche = price;/);
+assert.doesNotMatch(orderFunction, /commission: commissionTotale/);
+assert.doesNotMatch(index, /from\("produits"\)\.select\("\*"\)/);
 assert.match(index, /function construireLienGoogleMaps/);
 assert.match(index, /function lienCarteGoogleMapsHtml/);
 // Historique des achats : mise en page carte structurée (en-tête, client, quartier, carte, articles, boutiques)
@@ -250,7 +258,7 @@ assert.match(inscriptionPage, /for\(const fichierOriginal of fichiersSelectionne
 assert.doesNotMatch(inscriptionPage, /compresserImageAncienne|chargerImagePourCorrection/);
 assert.doesNotMatch(index + inscriptionPage, /photo-optimizer\.js\?v=white-1|fond blanc|fond catalogue uniforme/);
 assert.match(index, /primeservice_produits_cache_v3/);
-assert.match(index, /VERSION_CACHE_PRODUITS = 4/);
+assert.match(index, /VERSION_CACHE_PRODUITS = 5/);
 assert.match(index, /normaliserNomProduitPourAffichage/);
 assert.match(index, /Sélection Signature/);
 assert.doesNotMatch(inscriptionPage, /trouverArticleEquivalent|score >= 0\.90|fusionner_stock_si_meme_boutique|action: "fusion"/);

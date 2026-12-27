@@ -1007,23 +1007,23 @@ Deno.serve(async (req: Request) => {
       if (price > PRIX_MAX_ARTICLE) {
         return jsonResponse(req, { error: "Prix d'article invalide — contactez Prime Service." }, 409);
       }
-      // Recalcul de la commission par paliers à partir du prix de base :
-      // base = prix stocké − commission stockée, puis commission recalculée.
-      // Si elle diffère (article hérité non migré), le catalogue est remis à
-      // niveau et la commande est refusée jusqu'au prochain chargement.
+      // Le prix stocké est le prix affiché au client : la commission n'est
+      // jamais ajoutée à l'article. Elle reste suivie à part (8 % du prix,
+      // minimum 300 FCFA), visible uniquement par le propriétaire et le
+      // boutiquier. Une commission enregistrée incohérente est recalculée
+      // sur le prix affiché, sans jamais changer ce prix.
       const commissionStockee = Math.max(0, numberOrNull(product.commission) ?? 0);
-      const prixBase = Math.max(0, Math.round(price - commissionStockee));
-      const commission = Math.max(0, calculerCommissionPrimeService(prixBase));
-      const prixAffiche = prixBase + commission;
-      if (prixAffiche !== price || commission !== commissionStockee) {
+      const commission = Math.max(0, calculerCommissionPrimeService(price));
+      if (commission !== commissionStockee) {
         const { error: erreurMajCatalogue } = await supabaseAdmin
           .from("produits")
-          .update({ commission, prix: prixAffiche })
+          .update({ commission })
           .eq("id", product.id);
         if (erreurMajCatalogue) {
           console.error("[catalogue] mise à jour commission impossible", product.id, erreurMajCatalogue.message);
         }
       }
+      const prixAffiche = price;
       canonicalTotal += prixAffiche * item.quantite;
       canonicalItems.push({
         id: item.id,
@@ -1091,16 +1091,13 @@ Deno.serve(async (req: Request) => {
 
     
     const shops = groupByShop(canonicalItems);
-    const commissionTotale = Math.round(
-      canonicalItems.reduce((somme, item) => somme + item.commission * item.quantite, 0),
-    );
-    // Paiement direct à la boutique : le client envoie le prix affiché (articles,
-    // commission incluse) au numéro Orange Money de chaque boutique concernée.
+    // Paiement direct à la boutique : le client envoie le prix affiché des
+    // articles au numéro Orange Money de chaque boutique concernée. La
+    // commission est interne : elle n'est pas renvoyée au navigateur client.
     const boutiquesPayees = shops.map((shop) => ({
       nom: shop.name,
       telephone: shop.phone ? maliPhoneDigits(shop.phone) : null,
       montant: Math.round(shop.amount),
-      commission: Math.round(shop.commission),
       articles: shop.articles.slice(0, 30),
     }));
 
@@ -1122,7 +1119,6 @@ Deno.serve(async (req: Request) => {
       success: true,
       commandId,
       total: Math.round(canonicalTotal),
-      commission: commissionTotale,
       boutiques: boutiquesPayees,
       notifications: "background",
     }, 201);

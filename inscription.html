@@ -1831,7 +1831,10 @@ async function traiterEtPublierArticle(articleData, nomBoutiquier, nomBoutique, 
 
   const nouvelArticle = {
     nom: (articleData.nomArticle && articleData.nomArticle.trim()) ? articleData.nomArticle.trim() : nomFinal,
-    prix: Number(articleData.prixSaisi) + calculerCommissionPrimeService(Number(articleData.prixSaisi)),
+    // Le prix saisi est le prix affiché au client : la commission n'est plus
+    // ajoutée à l'article. Elle reste calculée à part, pour le suivi interne
+    // visible uniquement par le propriétaire et le boutiquier.
+    prix: Number(articleData.prixSaisi),
     commission: calculerCommissionPrimeService(Number(articleData.prixSaisi)),
     stock: 999,
     image_url: imageUrl,
@@ -2119,14 +2122,14 @@ async function envoyerSoumission(event){
           const champPrix = document.querySelector(`.prix-photo[data-photo-id="${photo.id}"]`);
           const nomArticle = champNom ? champNom.value.trim() : "Article";
           const prixSaisi = Number(champPrix?.value) || 0;
-          const prixFinal = prixSaisi + calculerCommissionPrimeService(prixSaisi);
+          const commissionArticle = calculerCommissionPrimeService(prixSaisi);
 
-          discordTexte += `\n▪️ **${resultat.nom || nomArticle}** — ${prixFinal.toLocaleString("fr-FR")} FCFA — ${actionLabel}`;
+          discordTexte += `\n▪️ **${resultat.nom || nomArticle}** — ${prixSaisi.toLocaleString("fr-FR")} FCFA — ${actionLabel} (commission ${commissionArticle.toLocaleString("fr-FR")} FCFA)`;
 
           // Préparer l'embed pour Discord (Le titre de l'article)
           embedsPayload.push({
               title: `📦 ${nomArticle}`,
-              description: `Prix affiché : ${prixFinal.toLocaleString("fr-FR")} FCFA — ${actionLabel}`,
+              description: `Prix affiché : ${prixSaisi.toLocaleString("fr-FR")} FCFA — commission ${commissionArticle.toLocaleString("fr-FR")} FCFA — ${actionLabel}`,
               color: 0x2563eb // Bleu
           });
 

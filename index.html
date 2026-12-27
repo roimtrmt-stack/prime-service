@@ -2403,11 +2403,11 @@ window.addEventListener('orientationchange', function() {
       <label class="label">Numéro de contact pour cet article</label>
       <input type="tel" id="telephoneArticleAdmin" class="champ" placeholder="Ex : 76 12 34 56" pattern="[0-9+ ]{8,20}" inputmode="tel" maxlength="20" title="Entrez un numéro portable malien à 8 chiffres (ex : 76 12 34 56)" required>
 
-      <label class="label">Prix de base boutique (FCFA, hors commission)</label>
+      <label class="label">Prix affiché au client (FCFA, commission non ajoutée)</label>
       <input type="number" id="prixArticleAdmin" class="champ" placeholder="Ex : 65000" min="1000" max="50000000" step="1" oninput="actualiserPrixFinalAdmin()" required>
       <p id="prixFinalApercuAdmin" style="margin:-8px 0 12px;color:#9a3412;font-weight:700;">Prix affiché au client : — FCFA</p>
 
-      <label class="label">Commission Prime Service — calculée automatiquement selon le prix de base (8 %, arrondie au multiple de 100, minimum 300 FCFA)</label>
+      <label class="label">Commission Prime Service — calculée automatiquement selon le prix (8 %, arrondie au multiple de 100, minimum 300 FCFA). Visible uniquement par vous et le boutiquier : jamais ajoutée au prix ni montrée au client.</label>
       <input type="number" id="commissionArticleAdmin" class="champ" min="300" readonly required>
 
       <input type="hidden" id="stockArticleAdmin" value="999">
@@ -3222,7 +3222,7 @@ function cleSousCategorie(idCategorie, idSousCategorie){
    sauvegardée sur cet appareil, pour que le catalogue reste consultable.
    ===================================================================== */
 const CLE_CACHE_PRODUITS = "primeservice_produits_cache_v3";
-const VERSION_CACHE_PRODUITS = 4; // à incrémenter quand la logique de placement des articles change
+const VERSION_CACHE_PRODUITS = 5; // à incrémenter quand la logique de placement des articles change
 
 async function chargerProduits(tentative = 1){
   // 1. AFFICHER IMMÉDIATEMENT LE CATALOGUE ENREGISTRÉ (pour éviter l'écran blanc)
@@ -3230,7 +3230,11 @@ async function chargerProduits(tentative = 1){
   
   // 2. Essayer de charger depuis le réseau en arrière-plan
   try{
-    const { data, error } = await supabaseClient.from("produits").select("*").order("created_at");
+    // Colonnes publiques uniquement : la commission reste interne et n'est
+    // jamais envoyée au navigateur du client.
+    const { data, error } = await supabaseClient.from("produits")
+      .select("id, created_at, nom, prix, categorie_id, sous_categorie_id, adresse, lat, lng, image_url, telephone, stock, nom_boutique, masque, telephone_boutique, nom_boutiquier")
+      .order("created_at");
     if(error) throw error;
 
     repartirProduitsParCle(data);
@@ -4196,12 +4200,9 @@ async function envoyerCommande(event){
       quantite: Number(article.quantite) || 1,
       image_url: article.image_url || null,
     }));
-    // Commission totale de la commande : somme de la commission de chaque article (déjà
-    // fixée par article en base, 300 FCFA à la création) multipliée par sa quantité.
-    // Priorité à la valeur du serveur si elle existe un jour (donnees.commission),
-    // sinon calcul côté client à partir du panier avant qu'il ne soit vidé juste après.
     // Répartition par boutique : servie par les données recalculées du serveur,
     // avec repli sur le panier local si le serveur n'a pas renvoyé le détail.
+    // La commission est interne : elle n'est jamais envoyée ni montrée au client.
     const boutiquesServeur = Array.isArray(donnees.boutiques) && donnees.boutiques.length > 0
       ? donnees.boutiques
       : boutiquesDepuisPanier(articlesPourConfirmation);
@@ -4902,8 +4903,9 @@ function ouvrirFormulaireArticle(articleAModifier){
   document.getElementById("nomArticleAdmin").value = articleAModifier.nom || "";
   document.getElementById("nomBoutiqueAdmin").value = articleAModifier.nom_boutique || "";
   document.getElementById("telephoneArticleAdmin").value = articleAModifier.telephone || articleAModifier.telephone_boutique || "";
-  document.getElementById("prixArticleAdmin").value = Math.max(0, Number(articleAModifier.prix || 0) - (Number(articleAModifier.commission) || 0));
+  document.getElementById("prixArticleAdmin").value = Math.max(0, Number(articleAModifier.prix || 0));
   document.getElementById("commissionArticleAdmin").value = articleAModifier.commission ?? "";
+  actualiserPrixFinalAdmin();
   document.getElementById("stockArticleAdmin").value = articleAModifier.stock || 1;
   document.getElementById("adresseBoutiqueAdmin").value = articleAModifier.adresse || articleAModifier.adresse_boutique || "";
   document.getElementById("latBoutiqueAdmin").value = articleAModifier.lat || "";
@@ -4991,7 +4993,7 @@ async function actualiserPrixFinalAdmin(){
   if(Number.isFinite(prixBase) && prixBase > 0){
     const commission = calculerCommissionPrimeService(prixBase);
     document.getElementById("commissionArticleAdmin").value = commission;
-    apercu.textContent = `Prix affiché au client : ${(prixBase + commission).toLocaleString("fr-FR")} FCFA (commission ${commission.toLocaleString("fr-FR")} FCFA incluse)`;
+    apercu.textContent = `Prix affiché au client : ${prixBase.toLocaleString("fr-FR")} FCFA — commission ${commission.toLocaleString("fr-FR")} FCFA (payée par la boutique, invisible pour le client)`;
   } else {
     document.getElementById("commissionArticleAdmin").value = "";
     apercu.textContent = "Prix affiché au client : — FCFA";
@@ -5104,7 +5106,9 @@ async function publierArticle(event){
   const telephone = document.getElementById("telephoneArticleAdmin").value.trim();
   const prixBase = parseInt(document.getElementById("prixArticleAdmin").value, 10);
   const commission = calculerCommissionPrimeService(prixBase);
-  const prix = prixBase + commission;
+  // Le prix saisi est le prix affiché au client : la commission n'est plus
+  // ajoutée à l'article (elle reste suivie à part pour le boutiquier).
+  const prix = prixBase;
   const stock = parseInt(document.getElementById("stockArticleAdmin").value, 10);
   const adresse = document.getElementById("adresseBoutiqueAdmin").value.trim();
   const lat = parseFloat(document.getElementById("latBoutiqueAdmin").value) || null;
@@ -5127,7 +5131,7 @@ async function publierArticle(event){
 
   if(!Number.isFinite(prixBase) || prixBase < 1000){
     statutPublication.style.color = "#dc2626";
-    statutPublication.textContent = "⚠️ Indiquez un prix de base d’au moins 1000 FCFA.";
+    statutPublication.textContent = "⚠️ Indiquez un prix d’au moins 1000 FCFA.";
     return false;
   }
   if(prixBase > PRIX_MAX_ARTICLES){
