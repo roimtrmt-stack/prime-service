@@ -190,6 +190,17 @@ for (const colonne of ["id", "created_at", "nom", "prix", "categorie_id", "sous_
 assert.ok(!colonnesPubliques.includes("commission"), "la commission n'est pas accordée aux rôles publics");
 assert.match(masquerCommissionMigration, /\) on table public\.produits to anon, authenticated;/);
 assert.doesNotMatch(index, /from\("produits"\)\s*\.select\("[^"]*\bcommission\b/);
+// Photos plus rapides : versions WebP redimensionnées par Supabase Storage,
+// avec repli sur la photo d'origine ; l'image en grand garde l'original.
+const mesArticlesPage = await read("mes-articles.html");
+assert.match(index, /function urlImageOptimisee\(/);
+assert.match(index, /\/storage\/v1\/render\/image\/public\/photos-articles\/\$\{chemin\}\?width=\$\{largeurCible\}&quality=70&format=webp/);
+assert.match(index, /data-origine="\$\{echapperHtml\(imageUrl\)\}"/);
+assert.match(index, /document\.addEventListener\("error", \(event\) => \{/);
+assert.match(index, /data-origine-essayee/);
+assert.match(mesArticlesPage, /function urlImageOptimisee\(/);
+assert.match(mesArticlesPage, /\?width=" \+ largeur \+ "&quality=70&format=webp/);
+assert.match(mesArticlesPage, /imageArticleEnErreur\(this, /);
 assert.match(index, /function construireLienGoogleMaps/);
 assert.match(index, /function lienCarteGoogleMapsHtml/);
 // Historique des achats : mise en page carte structurée (en-tête, client, quartier, carte, articles, boutiques)

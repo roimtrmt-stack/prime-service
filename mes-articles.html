@@ -1075,7 +1075,7 @@
       var epuise = article.masque === true || stock === 0;
       bloc.innerHTML =
         (article.image_url
-          ? '<img src="' + echapper(article.image_url) + '" alt="">'
+          ? '<img src="' + echapper(urlImageOptimisee(article.image_url, 160)) + '" data-origine="' + echapper(article.image_url) + '" alt="" loading="lazy" decoding="async" onerror="imageArticleEnErreur(this, ' + echapper(JSON.stringify(String(article.image_url))) + ')">'
           : '<div class="sans-photo">🖼️</div>') +
         '<div class="infos">' +
           '<p class="nom">' + echapper(article.nom) + '</p>' +
@@ -1102,6 +1102,33 @@
     return String(valeur == null ? "" : valeur)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  /* Photos allégées : Supabase renvoie la même photo en WebP redimensionné
+     pour la vignette de la liste. La photo d'origine sert de repli. */
+  function urlImageOptimisee(url, largeur){
+    var sure = String(url || "");
+    try{
+      var u = new URL(sure);
+      if(u.origin !== SUPABASE_URL) return sure;
+      var marqueur = "/storage/v1/object/public/photos-articles/";
+      if(u.pathname.indexOf(marqueur) !== 0) return sure;
+      return SUPABASE_URL + "/storage/v1/render/image/public/photos-articles/" +
+        u.pathname.slice(marqueur.length) + "?width=" + largeur + "&quality=70&format=webp";
+    }catch(e){ return sure; }
+  }
+
+  function imageArticleEnErreur(img, origine){
+    if(!img) return;
+    if(origine && img.getAttribute("data-origine-essayee") !== "1"){
+      img.setAttribute("data-origine-essayee", "1");
+      img.src = origine;
+      return;
+    }
+    var remplacement = document.createElement("div");
+    remplacement.className = "sans-photo";
+    remplacement.textContent = "🖼️";
+    if(img.parentNode) img.parentNode.replaceChild(remplacement, img);
   }
 
   function articleDe(bloc){

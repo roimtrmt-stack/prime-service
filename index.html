@@ -2572,6 +2572,67 @@ function urlImageSecurisee(url){
   }
 }
 
+// Largeur utile des photos d'articles dans les cartes (grilles, recherche).
+const LARGEUR_IMAGE_CARTE = 480;
+
+/* Images plus rapides : les photos d'articles sont hébergées par Supabase,
+   qui sait renvoyer la même photo redimensionnée en WebP (même cadrage,
+   mêmes couleurs, beaucoup plus légère). On demande la taille utile à
+   l'affichage : grande tuile pour les cartes, petite pour les vignettes.
+   La photo d'origine reste utilisée pour l'image en grand (zoom) et comme
+   repli si la version allégée ne se charge pas. */
+function urlImageOptimisee(url, largeur = LARGEUR_IMAGE_CARTE){
+  const sure = urlImageSecurisee(url);
+  if(!sure) return "";
+  try{
+    const candidate = new URL(sure);
+    const origineSupabase = new URL(CONFIG.SUPABASE_URL).origin;
+    const marqueur = "/storage/v1/object/public/photos-articles/";
+    if(candidate.origin !== origineSupabase || candidate.pathname.indexOf(marqueur) !== 0) return sure;
+    const chemin = candidate.pathname.slice(marqueur.length);
+    const largeurCible = Math.max(48, Math.min(1200, Math.round(Number(largeur) || LARGEUR_IMAGE_CARTE)));
+    return `${origineSupabase}/storage/v1/render/image/public/photos-articles/${chemin}?width=${largeurCible}&quality=70&format=webp`;
+  }catch(e){
+    return sure;
+  }
+}
+
+/* Repli des photos allégées : si la version WebP ne se charge pas, on remet
+   une seule fois la photo d'origine (data-origine). Si l'original échoue
+   aussi, l'icône de secours habituelle (📦 ou 👤) prend le relais. */
+document.addEventListener("error", (event) => {
+  const img = event.target;
+  if(!img || img.tagName !== "IMG") return;
+  const origine = img.getAttribute("data-origine");
+  if(!origine) return;
+  if(img.getAttribute("data-origine-essayee") !== "1"){
+    img.setAttribute("data-origine-essayee", "1");
+    event.stopPropagation();
+    img.src = origine;
+    return;
+  }
+  if(typeof img.onerror === "function") return; // la carte affiche déjà son icône de secours
+  const zone = img.closest && img.closest(".zone-image");
+  if(zone){
+    zone.innerHTML = '<span class="icone-produit">📦</span>';
+    return;
+  }
+  if(img.classList && img.classList.contains("avatar-boutique")){
+    const remplacement = document.createElement("span");
+    remplacement.className = "avatar-boutique avatar-boutique-defaut";
+    remplacement.textContent = "👤";
+    if(img.parentNode) img.parentNode.replaceChild(remplacement, img);
+    return;
+  }
+  if(img.classList && img.classList.contains("avatar-favori-boutique")){
+    const remplacement = document.createElement("span");
+    remplacement.textContent = "👤";
+    if(img.parentNode) img.parentNode.replaceChild(remplacement, img);
+    return;
+  }
+  img.style.visibility = "hidden";
+}, true);
+
 /* =====================================================================
    TEST DU WEBHOOK DISCORD (pour déboguer)
    ===================================================================== */
@@ -3054,12 +3115,13 @@ function afficherProduitsExclusiveBoutique(nomBoutique){
   } else {
     grille.innerHTML = produitsBoutique.map((p) => {
       const imageUrl = urlImageSecurisee(p.image_url);
+      const imageUrlLegere = urlImageOptimisee(imageUrl);
       const nomAffiche = nomProduitAffichable(p.nom);
       return `
       <div class="carte-produit">
         <div class="zone-image" ${imageUrl ? `onclick="ouvrirImageEnGrand(${echapperPourOnclick(imageUrl)}, ${echapperPourOnclick(nomAffiche)})"` : ""}>
           ${imageUrl
-            ? `<img src="${echapperHtml(imageUrl)}" alt="${echapperHtml(nomAffiche)}" loading="lazy" decoding="async" loading="lazy" decoding="async" onerror="this.closest('.zone-image').innerHTML='<span class=\'icone-produit\'>📦</span>'">`
+            ? `<img src="${echapperHtml(imageUrlLegere)}" alt="${echapperHtml(nomAffiche)}" data-origine="${echapperHtml(imageUrl)}" loading="lazy" decoding="async" onerror="this.closest('.zone-image').innerHTML='<span class=\'icone-produit\'>📦</span>'">`
             : `<span class="icone-produit">📦</span>`}
         </div>
         <h4>${echapperHtml(nomAffiche)}</h4>
@@ -3513,11 +3575,12 @@ function afficherRecherche(query, pousserHistorique = true){
   } else {
     grille.innerHTML = resultats.map(p => {
       const imageUrl = urlImageSecurisee(p.image_url);
+      const imageUrlLegere = urlImageOptimisee(imageUrl);
       const nomAffiche = nomProduitAffichable(p.nom);
       return `
       <div class="carte-produit">
         <div class="zone-image" ${imageUrl ? `onclick="ouvrirImageEnGrand(${echapperPourOnclick(imageUrl)}, ${echapperPourOnclick(nomAffiche)})"` : ""}>
-          ${imageUrl ? `<img src="${echapperHtml(imageUrl)}" alt="${echapperHtml(nomAffiche)}" loading="lazy" decoding="async" loading="lazy" decoding="async">` : `<span class="icone-produit">📦</span>`}
+          ${imageUrl ? `<img src="${echapperHtml(imageUrlLegere)}" alt="${echapperHtml(nomAffiche)}" data-origine="${echapperHtml(imageUrl)}" loading="lazy" decoding="async">` : `<span class="icone-produit">📦</span>`}
         </div>
         <h4>${echapperHtml(nomAffiche)}</h4>
         ${p.nom_boutique ? `<p class="nom-boutique-produit">🏪 ${echapperHtml(p.nom_boutique)}</p>` : ""}
@@ -3663,10 +3726,11 @@ function afficherBoutiquesPreferees(){
   bloc.style.display = favoris.length ? "block" : "none";
   liste.innerHTML = favoris.map(({cle, produit}) => {
     const image = urlImageSecurisee(produit.image_url);
+    const imageLegere = urlImageOptimisee(image, 96);
     const nom = nomBoutiqueAffichable(produit.nom_boutique);
     const nomBoutiquier = String(produit.nom_boutiquier || "").trim();
     return `<button class="carte-favori-boutique" onclick="afficherProduits('${echapperPourOnclick(produit.categorie_id)}','${echapperPourOnclick(produit.sous_categorie_id)}',true,true,${echapperPourOnclick(cle)})">
-      ${image ? `<img class="avatar-favori-boutique" src="${echapperHtml(image)}" alt="" loading="lazy" decoding="async">` : "<span>👤</span>"}
+      ${image ? `<img class="avatar-favori-boutique" src="${echapperHtml(imageLegere)}" data-origine="${echapperHtml(image)}" alt="" loading="lazy" decoding="async">` : "<span>👤</span>"}
       <span>${echapperHtml(nom)}${nomBoutiquier ? ` — ${echapperHtml(nomBoutiquier)}` : ""}</span>
     </button>`;
   }).join("");
@@ -3697,7 +3761,7 @@ function afficherBoutiques(idCategorie, idSousCategorie, pousserHistorique = tru
   grille.innerHTML = boutiques.length ? boutiques.map((boutique) => {
     const cleJs = echapperPourOnclick(boutique.cle);
     return `<div class="carte-boutique" role="button" tabindex="0" onclick="afficherProduits('${idCategorie}','${idSousCategorie}',true,true,${cleJs})" onkeydown="if(event.key==='Enter'||event.key===' ') afficherProduits('${idCategorie}','${idSousCategorie}',true,true,${cleJs})">
-      ${boutique.imageUrl ? `<img class="avatar-boutique" src="${echapperHtml(boutique.imageUrl)}" alt="Photo de profil de ${echapperHtml(boutique.nom)}" loading="lazy" decoding="async">` : `<span class="avatar-boutique avatar-boutique-defaut">👤</span>`}
+      ${boutique.imageUrl ? `<img class="avatar-boutique" src="${echapperHtml(urlImageOptimisee(boutique.imageUrl, 160))}" data-origine="${echapperHtml(boutique.imageUrl)}" alt="Photo de profil de ${echapperHtml(boutique.nom)}" loading="lazy" decoding="async">` : `<span class="avatar-boutique avatar-boutique-defaut">👤</span>`}
       <h3>${echapperHtml(boutique.nom)}</h3>${boutique.nomBoutiquier ? `<p class="nom-boutiquier">Boutiquier : ${echapperHtml(boutique.nomBoutiquier)}</p>` : ""}<p>${boutique.nombre} article${boutique.nombre > 1 ? "s" : ""} dans ${echapperHtml(sousCategorie.nom)}</p><p style="margin-top:9px;color:#ea580c;font-weight:800;">Voir les articles →</p>
       <button type="button" class="btn-favori-boutique ${estBoutiquePreferee(boutique.cle) ? "est-favori" : ""}" data-boutique-favorite="${echapperHtml(boutique.cle)}" aria-pressed="${estBoutiquePreferee(boutique.cle) ? "true" : "false"}" onclick="basculerBoutiquePreferee(${cleJs}, event)">${estBoutiquePreferee(boutique.cle) ? "★ Suivie" : "☆ Suivre"}</button>
     </div>`;
@@ -3738,12 +3802,13 @@ function afficherProduits(idCategorie, idSousCategorie, changerVue = true, pouss
   } else {
     grille.innerHTML = produits.map((p) => {
       const imageUrl = urlImageSecurisee(p.image_url);
+      const imageUrlLegere = urlImageOptimisee(imageUrl);
       const nomAffiche = nomProduitAffichable(p.nom);
       return `
       <div class="carte-produit">
         <div class="zone-image" ${imageUrl ? `onclick="ouvrirImageEnGrand(${echapperPourOnclick(imageUrl)}, ${echapperPourOnclick(nomAffiche)})"` : ""}>
           ${imageUrl
-            ? `<img src="${echapperHtml(imageUrl)}" alt="${echapperHtml(nomAffiche)}" loading="lazy" decoding="async" loading="lazy" decoding="async" onerror="this.closest('.zone-image').innerHTML='<span class=\\'icone-produit\\'>📦</span>'">`
+            ? `<img src="${echapperHtml(imageUrlLegere)}" alt="${echapperHtml(nomAffiche)}" data-origine="${echapperHtml(imageUrl)}" loading="lazy" decoding="async" onerror="this.closest('.zone-image').innerHTML='<span class=\\'icone-produit\\'>📦</span>'">`
             : `<span class="icone-produit">📦</span>`}
         </div>
         <h4>${echapperHtml(nomAffiche)}</h4>
@@ -3890,13 +3955,14 @@ function rendreVitrineAleatoire(){
   }
   grille.innerHTML = selection.map((p) => {
     const imageUrl = urlImageSecurisee(p.image_url);
+    const imageUrlLegere = urlImageOptimisee(imageUrl);
     const nomAffiche = nomProduitAffichable(p.nom);
     const nomBoutique = nomBoutiqueAffichable(p.nom_boutique);
     return `
       <div class="carte-produit">
         <div class="zone-image" ${imageUrl ? `onclick="ouvrirImageEnGrand(${echapperPourOnclick(imageUrl)}, ${echapperPourOnclick(nomAffiche)})"` : ""}>
           ${imageUrl
-            ? `<img src="${echapperHtml(imageUrl)}" alt="${echapperHtml(nomAffiche)}" loading="lazy" decoding="async" onerror="this.closest('.zone-image').innerHTML='<span class=\\'icone-produit\\'>📦</span>'">`
+            ? `<img src="${echapperHtml(imageUrlLegere)}" alt="${echapperHtml(nomAffiche)}" data-origine="${echapperHtml(imageUrl)}" loading="lazy" decoding="async" onerror="this.closest('.zone-image').innerHTML='<span class=\\'icone-produit\\'>📦</span>'">`
             : `<span class="icone-produit">📦</span>`}
         </div>
         <h4>${echapperHtml(nomAffiche)}</h4>
@@ -4039,7 +4105,7 @@ function dessinerPanier(){
       return `
       <div class="ligne-panier">
         <div class="info-produit">
-          ${imageUrl ? `<img src="${echapperHtml(imageUrl)}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;">` : `<span class="icone-produit">📦</span>`}
+          ${imageUrl ? `<img src="${echapperHtml(urlImageOptimisee(imageUrl, 96))}" data-origine="${echapperHtml(imageUrl)}" alt="" loading="lazy" decoding="async" style="width:32px;height:32px;object-fit:cover;border-radius:6px;">` : `<span class="icone-produit">📦</span>`}
           <div>
             <div><strong>${echapperHtml(a.nom)}</strong></div>
             <div style="font-size:13px;color:#666;">${Number(a.prix).toLocaleString("fr-FR")} FCFA</div>
@@ -4316,9 +4382,11 @@ function afficherNotificationCommandeClient({commandId = "", total = 0, articles
     const imageUrl = urlImageSecurisee(article?.image_url);
     if(imageUrl){
       const image = document.createElement("img");
-      image.src = imageUrl;
+      image.src = urlImageOptimisee(imageUrl, 128);
+      image.setAttribute("data-origine", imageUrl);
       image.alt = String(article?.nom || "Photo de l’article").slice(0, 160);
       image.loading = "lazy";
+      image.decoding = "async";
       image.onerror = () => {
         icone.classList.add("notification-client-article-sans-photo");
         icone.replaceChildren(document.createTextNode("Photo indisponible"));
@@ -5731,6 +5799,7 @@ function dessinerArticlesBoutique(nomB){
 
   html += articlesBoutique.map(a => {
     const imageUrl = urlImageSecurisee(a.image_url);
+    const imageUrlLegere = urlImageOptimisee(imageUrl);
     const catArt = a.categorie_id || "mode";
     const sousCatArt = a.sous_categorie_id || "vetements";
 
@@ -5739,7 +5808,7 @@ function dessinerArticlesBoutique(nomB){
         <div>
           <div class="zone-image" ${imageUrl ? `onclick="ouvrirImageEnGrand(${echapperPourOnclick(imageUrl)}, ${echapperPourOnclick(a.nom)})"` : ""}>
             ${imageUrl
-              ? `<img src="${echapperHtml(imageUrl)}" alt="${echapperHtml(a.nom)}" loading="lazy" decoding="async" onerror="this.closest('.zone-image').innerHTML='<span class=\'icone-produit\'>📦</span>'">`
+              ? `<img src="${echapperHtml(imageUrlLegere)}" alt="${echapperHtml(a.nom)}" data-origine="${echapperHtml(imageUrl)}" loading="lazy" decoding="async" onerror="this.closest('.zone-image').innerHTML='<span class=\'icone-produit\'>📦</span>'">`
               : `<span class="icone-produit">📦</span>`}
           </div>
           <h4>${echapperHtml(a.nom)} ${a.masque ? `<span class="etiquette-masque" style="font-size:10px;background:#666;color:#fff;padding:2px 6px;border-radius:4px;">masqué</span>` : ""}</h4>
@@ -7327,10 +7396,11 @@ function ouvrirChoixArticlesNotif(){
   } else {
     grille.innerHTML = tousLesArticles.map(a => {
       const imageUrl = urlImageSecurisee(a.image_url);
+      const imageUrlLegere = urlImageOptimisee(imageUrl, 160);
       return `
       <div class="choix-article-notif ${articlesSelectionnesNotif.some(s => s.id === a.id) ? "selectionne" : ""}"
            data-id="${a.id}" onclick="basculerChoixArticleNotif('${a.id}')">
-        <img src="${imageUrl ? echapperHtml(imageUrl) : ""}" alt="${echapperHtml(a.nom)}">
+        <img src="${imageUrl ? echapperHtml(imageUrlLegere) : ""}" data-origine="${imageUrl ? echapperHtml(imageUrl) : ""}" alt="${echapperHtml(a.nom)}" loading="lazy" decoding="async">
         <span class="coche">✓</span>
       </div>
     `;
@@ -7361,9 +7431,10 @@ function validerChoixArticlesNotif(){
   rangee.innerHTML = `<div class="tuile-ajout-notif" onclick="ouvrirChoixArticlesNotif()">+</div>` +
     articlesSelectionnesNotif.map(a => {
       const imageUrl = urlImageSecurisee(a.image_url);
+      const imageUrlLegere = urlImageOptimisee(imageUrl, 160);
       return `
       <div class="tuile-article-notif">
-        <img src="${imageUrl ? echapperHtml(imageUrl) : ""}" alt="${echapperHtml(a.nom)}">
+        <img src="${imageUrl ? echapperHtml(imageUrlLegere) : ""}" data-origine="${imageUrl ? echapperHtml(imageUrl) : ""}" alt="${echapperHtml(a.nom)}" loading="lazy" decoding="async">
         <button class="retirer" onclick="retirerArticleNotif('${a.id}')">✕</button>
       </div>
     `;
@@ -8200,7 +8271,8 @@ setTimeout(() => {
       const produits = produitsParCle[cle];
       if(produits && produits.length > 0){
         produits.forEach(p => {
-          const imageUrl = urlImageSecurisee(p.image_url);
+          // Version allégée (480 px, WebP) : même image, beaucoup moins de données.
+          const imageUrl = urlImageOptimisee(p.image_url);
           if(imageUrl){
             const img = new Image();
             img.src = imageUrl;
@@ -8506,7 +8578,7 @@ function dessinerArticlesBoutiquier(liste){
   }
   conteneur.innerHTML = liste.map((p) => `
     <div class="ligne-article-boutiquier" data-id="${Number(p.id)}" style="display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:10px;">
-      <img src="${echapperHtml(String(p.image_url || ""))}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0;background:#f1f5f9;" onerror="this.style.visibility='hidden'">
+      <img src="${echapperHtml(urlImageOptimisee(String(p.image_url || ""), 160))}" data-origine="${echapperHtml(urlImageSecurisee(String(p.image_url || "")))}" alt="" loading="lazy" decoding="async" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0;background:#f1f5f9;" onerror="this.style.visibility='hidden'">
       <div style="flex:1;min-width:0;">
         <input type="text" class="champ champNomArticleBoutiquier" value="${echapperHtml(String(p.nom || ""))}" maxlength="160" style="width:100%;margin-bottom:6px;" placeholder="Nom de l'article">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
