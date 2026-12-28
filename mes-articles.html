@@ -55,6 +55,8 @@
     color:#b45309;opacity:.8;white-space:nowrap;
   }
   .pilotage-grille{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  /* Trois tuiles : la commission (accent) prend toute la largeur sur mobile. */
+  .pilotage-tuile.accent{grid-column:span 2}
   .pilotage-tuile{
     background:#fff;border:1px solid #fff;border-radius:12px;padding:9px 10px;
     display:flex;flex-direction:column;gap:2px;min-width:0;
@@ -65,8 +67,6 @@
   .pilotage-valeur{font-size:16px;font-weight:800;color:#0f172a;line-height:1.15;overflow-wrap:anywhere}
   .pilotage-tuile.accent{border-color:#fb923c}
   .pilotage-tuile.accent .pilotage-valeur{color:#c2410c}
-  .pilotage-tuile.retard{background:#fffbeb;border-color:#fcd34d}
-  .pilotage-tuile.retard .pilotage-valeur{color:#b45309}
   .pilotage-note{font-size:11.5px;color:#9a3412;margin:8px 0 0;line-height:1.45}
   /* Accès aux commandes de la semaine, dans le bandeau de pilotage. */
   .pilotage-commandes{
@@ -89,7 +89,10 @@
   }
   .commande-articles li:last-child{border-bottom:none}
   .commande-valider{width:100%;margin-top:8px;padding:11px 12px;font-size:14px}
-  @media (min-width:560px){ .pilotage-grille{grid-template-columns:repeat(4,1fr)} }
+  @media (min-width:560px){
+    .pilotage-grille{grid-template-columns:repeat(3,1fr)}
+    .pilotage-tuile.accent{grid-column:auto}
+  }
   .tel{font-size:13px;color:var(--gris)}
   .note{font-size:12px;color:var(--gris);margin:10px 0 0;line-height:1.55}
   .article{
@@ -295,10 +298,6 @@
         <div class="pilotage-tuile accent">
           <span class="pilotage-label">Commission due</span>
           <span class="pilotage-valeur" id="pilotageCommission">—</span>
-        </div>
-        <div class="pilotage-tuile retard">
-          <span class="pilotage-label">Reste à verser</span>
-          <span class="pilotage-valeur" id="pilotageReste">—</span>
         </div>
       </div>
       <p class="pilotage-note" id="pilotageNote"></p>
@@ -886,13 +885,10 @@
         document.getElementById("pilotageCommandes").textContent = String(Number(resultat.commandes_du_jour) || 0);
         document.getElementById("pilotageCa").textContent = fcfa(resultat.ca_du_jour);
         document.getElementById("pilotageCommission").textContent = fcfa(resultat.commission_semaine);
-        document.getElementById("pilotageReste").textContent = fcfa(resultat.reste_a_verser);
         noterHeurePilotage();
         if(!note) return;
         if(resultat.suspendue){
           note.textContent = "🔒 Boutique suspendue pour commission impayée — la réactivation est automatique dès que le paiement est enregistré.";
-        } else if((Number(resultat.reste_a_verser) || 0) > 0){
-          note.textContent = "⏳ Une commission d'une semaine passée reste à verser. Réglez-la par Orange Money pour éviter la suspension.";
         } else {
           note.textContent = "Commission due = semaine en cours, collecte du samedi.";
         }
