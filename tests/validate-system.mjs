@@ -7,6 +7,7 @@ const read = (name) => readFile(new URL(name, root), "utf8");
 const index = await read("index.html");
 const inscription = await read("inscription.html");
 const orderFunction = await read("supabase/functions/envoyer-commande/index.ts");
+const boutiqueAccessFunction = await read("supabase/functions/acces-boutiquier/index.ts");
 const orangeShared = await read("supabase/functions/_shared/orange-sms.ts");
 const orangeFunction = await read("supabase/functions/envoyer-sms-orange/index.ts");
 const cleverProcessor = await read("supabase/functions/clever-processor/index.ts");
@@ -63,11 +64,15 @@ assert.doesNotMatch(index, /from\("commandes"\)\s*\.insert/);
 assert.doesNotMatch(index, /from\("notifications_boutiquiers"\)\s*\.insert/);
 assert.doesNotMatch(index, /DISCORD_WEBHOOK_URL\s*:\s*["'][^"']+["']/);
 
-// Recalcul paliers côté serveur : commission = 8 % de la base, arrondie au
-// multiple de 100 supérieur, minimum 300 (base 2000 → 300, 5000 → 400, 10000 → 800).
+// Recalcul paliers côté serveur : commission = 7 % de la base, arrondie au
+// multiple de 100 supérieur, minimum 300 (base 2000 → 300, 5000 → 400, 10000 → 700).
 assert.match(orderFunction, /calculerCommissionPrimeService/);
 assert.match(orderFunction, /COMMISSION_MIN_FCFA = 300/);
-assert.match(orderFunction, /TAUX_COMMISSION_PCT = 8/);
+assert.match(orderFunction, /TAUX_COMMISSION_PCT = 7/);
+assert.doesNotMatch(orderFunction, /TAUX_COMMISSION_PCT = 8/);
+assert.match(boutiqueAccessFunction, /COMMISSION_MIN_FCFA = 300/);
+assert.match(boutiqueAccessFunction, /TAUX_COMMISSION_PCT = 7/);
+assert.doesNotMatch(boutiqueAccessFunction, /TAUX_COMMISSION_PCT = 8/);
 assert.match(orderFunction, /multipleDe100 = Math\.ceil\(\(base \* TAUX_COMMISSION_PCT\) \/ 10000\) \* 100/);
 assert.match(orderFunction, /from\("commandes"\)/);
 assert.match(orderFunction, /DISCORD_WEBHOOK_URL/);
@@ -161,11 +166,20 @@ assert.doesNotMatch(index, /id="btnRemplirIA"/);
 assert.doesNotMatch(index, /Remplir tout/);
 assert.match(index, /styliserNomArticleAdmin/);
 assert.match(index, /COMMISSION_MIN_FCFA: 300/);
+assert.match(index, /TAUX_COMMISSION_PCT: 7/);
+assert.match(inscriptionPage, /TAUX_COMMISSION_PCT: 7/);
+assert.doesNotMatch(index + inscriptionPage, /TAUX_COMMISSION_PCT: 8/);
+assert.match(index, /Commission Prime Service — calculée automatiquement selon le prix \(7 %,/);
 assert.match(index, /function calculerCommissionPrimeService/);
+// Migration de recalcul des articles existants à 7 % : le prix ne change pas.
+const commission7Migration = await read("supabase/migrations/202612280001_commission_7_pourcent.sql");
+assert.match(commission7Migration, /ceil\(\(prix::numeric \* 7\) \/ 10000\) \* 100/);
+assert.match(commission7Migration, /greatest\(300,/i);
+assert.doesNotMatch(commission7Migration, /set\s+prix\s*=/i);
 assert.doesNotMatch(index, /Paiement de la commission du site/);
 assert.match(index, /nettoyerNomArticleManuel/);
 // Le prix affiché au client ne contient plus la commission : elle est calculée
-// à part (8 %, minimum 300) et reste interne (propriétaire et boutiquier).
+// à part (7 %, minimum 300) et reste interne (propriétaire et boutiquier).
 assert.doesNotMatch(index, /prixBase \+ commission/);
 assert.match(index, /const prix = prixBase;/);
 assert.match(index, /Prix affiché au client : \$\{prixBase\.toLocaleString/);

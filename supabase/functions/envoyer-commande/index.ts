@@ -168,12 +168,12 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const SITE_ORIGIN = "https://roimtrmt-stack.github.io/prime-service";
 const ORANGE_PAYMENT_NUMBER = (Deno.env.get("ORANGE_PAYMENT_NUMBER") || "94134408").replace(/\D/g, "").slice(-8);
-// 🧾 Commission par paliers : 8 % du prix de base, arrondie au multiple de 100
-// supérieur, minimum 300 FCFA. Exemples : base 2000 → 300, 5000 → 400, 10000 → 800.
+// 🧾 Commission par paliers : 7 % du prix de base, arrondie au multiple de 100
+// supérieur, minimum 300 FCFA. Exemples : base 2000 → 300, 5000 → 400, 10000 → 700.
 // Même règle que côté navigateur (index.html / inscription.html) :
 // à modifier simultanément des deux côtés.
 const COMMISSION_MIN_FCFA = 300;
-const TAUX_COMMISSION_PCT = 8;
+const TAUX_COMMISSION_PCT = 7;
 function calculerCommissionPrimeService(prixBase: number): number {
   const base = Math.max(0, Math.round(Number(prixBase) || 0));
   if (base <= 0) return 0;
@@ -1008,7 +1008,7 @@ Deno.serve(async (req: Request) => {
         return jsonResponse(req, { error: "Prix d'article invalide — contactez Prime Service." }, 409);
       }
       // Le prix stocké est le prix affiché au client : la commission n'est
-      // jamais ajoutée à l'article. Elle reste suivie à part (8 % du prix,
+      // jamais ajoutée à l'article. Elle reste suivie à part (7 % du prix,
       // minimum 300 FCFA), visible uniquement par le propriétaire et le
       // boutiquier. Une commission enregistrée incohérente est recalculée
       // sur le prix affiché, sans jamais changer ce prix.

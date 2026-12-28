@@ -53,10 +53,10 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
 }
 const PRIX_MINIMUM = 1000;
 // Commission Prime Service (même règle que index.html / inscription.html /
-// envoyer-commande) : 8 % du prix affiché, arrondie au multiple de 100
+// envoyer-commande) : 7 % du prix affiché, arrondie au multiple de 100
 // supérieur, minimum 300 FCFA. Elle n'est jamais ajoutée au prix.
 const COMMISSION_MIN_FCFA = 300;
-const TAUX_COMMISSION_PCT = 8;
+const TAUX_COMMISSION_PCT = 7;
 function calculerCommissionPrimeService(prixBase: number): number {
   const base = Math.max(0, Math.round(Number(prixBase) || 0));
   if (base <= 0) return 0;
@@ -1480,7 +1480,7 @@ Deno.serve(async (req: Request) => {
           return jsonResponse(req, { error: `Prix minimum ${PRIX_MINIMUM.toLocaleString("fr-FR")} FCFA` }, 400);
         }
         changements.prix = nouveauPrix;
-        // La commission est calculée à part (8 %, minimum 300 FCFA) : elle
+        // La commission est calculée à part (7 %, minimum 300 FCFA) : elle
         // n'est jamais ajoutée au prix affiché, qui reste celui saisi ici.
         changements.commission = calculerCommissionPrimeService(nouveauPrix);
       }
@@ -1686,7 +1686,7 @@ Deno.serve(async (req: Request) => {
           return jsonResponse(req, { error: `Prix minimum ${PRIX_MINIMUM.toLocaleString("fr-FR")} FCFA` }, 400);
         }
         changements.prix = nouveauPrix;
-        // La commission est calculée à part (8 %, minimum 300 FCFA) : elle
+        // La commission est calculée à part (7 %, minimum 300 FCFA) : elle
         // n'est jamais ajoutée au prix affiché, qui reste celui saisi ici.
         changements.commission = calculerCommissionPrimeService(nouveauPrix);
       }
