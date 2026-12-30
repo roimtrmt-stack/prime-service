@@ -1165,9 +1165,9 @@ const CONFIG = {
   SUPABASE_URL: "https://kfxalpvbtbvkncztjwzc.supabase.co",
   SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeGFscHZidGJ2a25jenRqd3pjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxNTE2MDgsImV4cCI6MjA5OTcyNzYwOH0.bO1aExLXi1XTCNPMe98h0BFZrOHSM_bII_4WFX5ZPpg",
   // 🧾 Commission par paliers : 7 % du prix de base, arrondie au multiple de
-  // 100 supérieur, jamais en dessous de 300 FCFA (le minimum du service).
-  // Exemples : base 2000 → 300 │ base 5000 → 400 │ base 10000 → 700.
-  COMMISSION_MIN_FCFA: 300,
+  // 100 supérieur, jamais en dessous de 100 FCFA (le minimum du service).
+  // Exemples : base 1000 → 100 │ base 2000 → 200 │ base 5000 → 400 │ base 10000 → 700.
+  COMMISSION_MIN_FCFA: 100,
   TAUX_COMMISSION_PCT: 7,
 };
 

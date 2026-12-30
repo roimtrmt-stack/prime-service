@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS produits (
   nom_boutique TEXT,
   masque INTEGER DEFAULT 0,
   telephone_boutique TEXT,
-  commission INTEGER DEFAULT 300,
+  commission INTEGER DEFAULT 100,
   nom_boutiquier TEXT
 );
 CREATE INDEX IF NOT EXISTS produits_nom_boutiquier_idx ON produits (nom_boutiquier);

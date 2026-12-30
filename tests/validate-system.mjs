@@ -65,12 +65,12 @@ assert.doesNotMatch(index, /from\("notifications_boutiquiers"\)\s*\.insert/);
 assert.doesNotMatch(index, /DISCORD_WEBHOOK_URL\s*:\s*["'][^"']+["']/);
 
 // Recalcul paliers côté serveur : commission = 7 % de la base, arrondie au
-// multiple de 100 supérieur, minimum 300 (base 2000 → 300, 5000 → 400, 10000 → 700).
+// multiple de 100 supérieur, minimum 100 (base 1000 → 100, 2000 → 200, 5000 → 400, 10000 → 700).
 assert.match(orderFunction, /calculerCommissionPrimeService/);
-assert.match(orderFunction, /COMMISSION_MIN_FCFA = 300/);
+assert.match(orderFunction, /COMMISSION_MIN_FCFA = 100/);
 assert.match(orderFunction, /TAUX_COMMISSION_PCT = 7/);
 assert.doesNotMatch(orderFunction, /TAUX_COMMISSION_PCT = 8/);
-assert.match(boutiqueAccessFunction, /COMMISSION_MIN_FCFA = 300/);
+assert.match(boutiqueAccessFunction, /COMMISSION_MIN_FCFA = 100/);
 assert.match(boutiqueAccessFunction, /TAUX_COMMISSION_PCT = 7/);
 assert.doesNotMatch(boutiqueAccessFunction, /TAUX_COMMISSION_PCT = 8/);
 assert.match(orderFunction, /multipleDe100 = Math\.ceil\(\(base \* TAUX_COMMISSION_PCT\) \/ 10000\) \* 100/);
@@ -165,7 +165,7 @@ assert.match(index, /id="messageNotification"[^>]*maxlength="160"/);
 assert.doesNotMatch(index, /id="btnRemplirIA"/);
 assert.doesNotMatch(index, /Remplir tout/);
 assert.match(index, /styliserNomArticleAdmin/);
-assert.match(index, /COMMISSION_MIN_FCFA: 300/);
+assert.match(index, /COMMISSION_MIN_FCFA: 100/);
 assert.match(index, /TAUX_COMMISSION_PCT: 7/);
 assert.match(inscriptionPage, /TAUX_COMMISSION_PCT: 7/);
 assert.doesNotMatch(index + inscriptionPage, /TAUX_COMMISSION_PCT: 8/);
@@ -176,6 +176,11 @@ const commission7Migration = await read("supabase/migrations/202612280001_commis
 assert.match(commission7Migration, /ceil\(\(prix::numeric \* 7\) \/ 10000\) \* 100/);
 assert.match(commission7Migration, /greatest\(300,/i);
 assert.doesNotMatch(commission7Migration, /set\s+prix\s*=/i);
+// Migration du minimum abaissé à 100 FCFA : le prix ne change pas.
+const commission100Migration = await read("supabase/migrations/202612300001_commission_min_100.sql");
+assert.match(commission100Migration, /ceil\(\(prix::numeric \* 7\) \/ 10000\) \* 100/);
+assert.match(commission100Migration, /greatest\(100,/i);
+assert.doesNotMatch(commission100Migration, /set\s+prix\s*=/i);
 assert.doesNotMatch(index, /Paiement de la commission du site/);
 assert.match(index, /nettoyerNomArticleManuel/);
 // Le prix affiché au client ne contient plus la commission : elle est calculée
