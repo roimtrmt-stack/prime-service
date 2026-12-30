@@ -5138,13 +5138,28 @@ function styliserNomArticleAdmin(source, fallback = "Article") {
   return `${prefix} — ${titre}`.slice(0, 140);
 }
 
+async function commissionAdminEffective(nomBoutique, prix){
+  try{
+    const tokenAdmin = await obtenirTokenAdmin();
+    const resultat = await appelAccesBoutiquier(
+      { action: "admin-commission", nom_boutique: nomBoutique || "", prix: Number(prix) || 0 },
+      { adminToken: tokenAdmin }
+    );
+    if(resultat && Number.isFinite(Number(resultat.commission))) return Number(resultat.commission);
+  }catch(e){
+    console.warn("Commission effective indisponible :", e);
+  }
+  return calculerCommissionPrimeService(prix);
+}
+
 async function actualiserPrixFinalAdmin(){
   const champ = document.getElementById("prixArticleAdmin");
   const apercu = document.getElementById("prixFinalApercuAdmin");
   if(!champ || !apercu) return;
   const prixBase = Number(champ.value);
   if(Number.isFinite(prixBase) && prixBase > 0){
-    const commission = calculerCommissionPrimeService(prixBase);
+    const commission = await commissionAdminEffective(document.getElementById("nomBoutiqueAdmin")?.value?.trim() || "", prixBase);
+    if(Number(champ.value) !== prixBase) return;
     document.getElementById("commissionArticleAdmin").value = commission;
     apercu.textContent = `Prix affiché au client : ${prixBase.toLocaleString("fr-FR")} FCFA — commission ${commission.toLocaleString("fr-FR")} FCFA (payée par la boutique, invisible pour le client)`;
   } else {
@@ -5258,7 +5273,7 @@ async function publierArticle(event){
   }
   const telephone = document.getElementById("telephoneArticleAdmin").value.trim();
   const prixBase = parseInt(document.getElementById("prixArticleAdmin").value, 10);
-  const commission = calculerCommissionPrimeService(prixBase);
+  const commission = await commissionAdminEffective(nomBoutique, prixBase);
   // Le prix saisi est le prix affiché au client : la commission n'est plus
   // ajoutée à l'article (elle reste suivie à part pour le boutiquier).
   const prix = prixBase;
@@ -8398,6 +8413,7 @@ function dessinerArticlesBoutiquier(liste){
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <input type="number" min="1000" step="1" class="champ champPrixArticleBoutiquier" value="${Number(p.prix) || ""}" style="width:130px;" placeholder="Prix">
           <span style="font-size:12px;color:#64748b;">FCFA</span>
+          <span id="commissionArticleBoutiquier_${Number(p.id)}" style="font-size:11px;color:#9a3412;font-weight:700;">Commission : ${Number(p.commission || 0).toLocaleString("fr-FR")} FCFA${Number(p.remise_pct) > 0 ? ` (remise ${Number(p.remise_pct)} % incluse)` : ""}</span>
           <span id="etatMasqueArticleBoutiquier_${Number(p.id)}" style="font-size:11px;color:${p.masque ? "#b45309" : "#15803d"};">${p.masque ? "🙈 Masqué (invisible aux clients)" : "✅ Visible"}</span>
           <button type="button" onclick="enregistrerArticleBoutiquier(${Number(p.id)})" style="background:#ea580c;color:#ffffff;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:12px;cursor:pointer;">💾 Enregistrer</button>
           <button type="button" data-masquer="${p.masque ? "0" : "1"}" onclick="basculerMasqueArticleBoutiquier(${Number(p.id)}, this)" style="background:#475569;color:#ffffff;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:12px;cursor:pointer;">${p.masque ? "👁 Afficher" : "🙈 Masquer"}</button>
@@ -8424,6 +8440,10 @@ async function enregistrerArticleBoutiquier(id){
     if(prixBrut !== "") corps.prix = Number(prixBrut);
     const resultat = await appelAccesBoutiquier(corps);
     afficher(`✅ Enregistré${resultat.produit?.nom ? ` — « ${resultat.produit.nom} »` : ""} visible par les clients.`, "#ea580c");
+    const etiquetteCommission = document.getElementById(`commissionArticleBoutiquier_${id}`);
+    if(etiquetteCommission && resultat.produit && resultat.produit.commission !== undefined){
+      etiquetteCommission.textContent = `Commission : ${Number(resultat.produit.commission || 0).toLocaleString("fr-FR")} FCFA`;
+    }
     // Le catalogue local (menu client) est rafraichi en arrière-plan.
     try{ chargerProduits(); }catch(e){}
   }catch(e){

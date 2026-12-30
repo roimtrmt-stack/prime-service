@@ -67,6 +67,101 @@ function calculerCommissionPrimeService(prixBase: number): number {
   const plafonnee = Math.min(multipleDe100, COMMISSION_PLAFOND_FCFA);
   return Math.round(Math.min(Math.max(COMMISSION_MIN_FCFA, plafonnee), base) / 100) * 100;
 }
+// Courbe de commission par boutique (même règle que envoyer-commande) :
+// lancement −30 % les 3 premiers mois, fidélité −10 % après 2 mois à
+// 300 articles commandés ou plus. Sert à stocker et afficher la commission
+// réellement appliquée (remise comprise).
+const COMMISSION_REMISE_LANCEMENT = 0.7;
+const COMMISSION_LANCEMENT_MOIS = 3;
+const COMMISSION_REMISE_FIDELITE = 0.9;
+const COMMISSION_SEUIL_FIDELITE_ARTICLES = 300;
+
+function appliquerRemiseCommission(commissionBase: number, coefficient: number): number {
+  if (!(coefficient > 0) || coefficient >= 1) return commissionBase;
+  const remisee = Math.ceil((commissionBase * coefficient) / 100) * 100;
+  return Math.max(COMMISSION_MIN_FCFA, Math.min(commissionBase, remisee));
+}
+
+type RemiseBoutique = { coefficient: number; remise_pct: number };
+
+async function remiseBoutique(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  nomBoutique: unknown,
+): Promise<RemiseBoutique> {
+  const sansRemise: RemiseBoutique = { coefficient: 1, remise_pct: 0 };
+  const nomCle = canonBoutique(nomBoutique);
+  if (!nomCle) return sansRemise;
+  try {
+    const dateDuJour = new Date();
+    const debutLancement = dateDuJour.getTime() - COMMISSION_LANCEMENT_MOIS * 30 * 24 * 60 * 60 * 1000;
+    const debutFidelite = Date.UTC(dateDuJour.getUTCFullYear(), dateDuJour.getUTCMonth() - 2, 1);
+    const debutMoisCourant = Date.UTC(dateDuJour.getUTCFullYear(), dateDuJour.getUTCMonth(), 1);
+
+    // 1. Premier article de la boutique (date de lancement).
+    let premier = 0;
+    const TAILLE_LOT = 1_000;
+    for (let depart = 0; ; depart += TAILLE_LOT) {
+      const { data, error } = await supabaseAdmin
+        .from("produits")
+        .select("created_at, nom_boutique")
+        .order("created_at", { ascending: true })
+        .range(depart, depart + TAILLE_LOT - 1);
+      if (error) throw new Error(`lecture produits impossible : ${error.message}`);
+      if (!data || data.length === 0) break;
+      for (const ligne of data) {
+        const enregistrement = ligne as Record<string, unknown>;
+        if (canonBoutique(enregistrement.nom_boutique) !== nomCle) continue;
+        const date = Date.parse(String(enregistrement.created_at || ""));
+        if (Number.isFinite(date)) { premier = date; break; }
+      }
+      if (premier || data.length < TAILLE_LOT) break;
+    }
+    if (premier && premier > debutLancement) {
+      return { coefficient: COMMISSION_REMISE_LANCEMENT, remise_pct: 30 };
+    }
+    if (!premier) return sansRemise;
+
+    // 2. Articles commandés sur les 2 mois précédents (phase fidélité).
+    let quantite = 0;
+    for (let depart = 0; ; depart += TAILLE_LOT) {
+      const { data, error } = await supabaseAdmin
+        .from("commandes")
+        .select("articles")
+        .gte("created_at", new Date(debutFidelite).toISOString())
+        .lt("created_at", new Date(debutMoisCourant).toISOString())
+        .range(depart, depart + TAILLE_LOT - 1);
+      if (error) throw new Error(`lecture commandes impossible : ${error.message}`);
+      if (!data || data.length === 0) break;
+      for (const ligne of data) {
+        const articles = Array.isArray(ligne?.articles) ? ligne.articles : [];
+        for (const article of articles) {
+          if (!article || typeof article !== "object") continue;
+          const item = article as Record<string, unknown>;
+          if (canonBoutique(item.nom_boutique) !== nomCle) continue;
+          quantite += Math.max(0, Math.round(Number(item.quantite) || 0));
+        }
+      }
+      if (data.length < TAILLE_LOT) break;
+    }
+    if (quantite >= COMMISSION_SEUIL_FIDELITE_ARTICLES) {
+      return { coefficient: COMMISSION_REMISE_FIDELITE, remise_pct: 10 };
+    }
+    return sansRemise;
+  } catch (erreur) {
+    console.error("[commission] remise boutique indisponible", erreur instanceof Error ? erreur.message : erreur);
+    return sansRemise;
+  }
+}
+
+async function commissionEffectivePourBoutique(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  nomBoutique: unknown,
+  prix: number,
+): Promise<number> {
+  const remise = await remiseBoutique(supabaseAdmin, nomBoutique);
+  return appliquerRemiseCommission(calculerCommissionPrimeService(prix), remise.coefficient);
+}
+
 const SITE_ORIGIN = "https://roimtrmt-stack.github.io/prime-service";
 const ALLOWED_ORIGINS = new Set([
   "https://roimtrmt-stack.github.io",
@@ -1184,7 +1279,7 @@ Deno.serve(async (req: Request) => {
       if (refusCode) return refusCode;
       const { data, error } = await supabaseAdmin
         .from("produits")
-        .select("id, nom, prix, stock, image_url, categorie_id, sous_categorie_id, masque, telephone_boutique, nom_boutique")
+        .select("id, nom, prix, stock, image_url, categorie_id, sous_categorie_id, masque, telephone_boutique, nom_boutique, commission")
         .order("created_at", { ascending: false })
         .limit(1_000);
       if (error) return jsonResponse(req, { error: "Catalogue indisponible" }, 500);
@@ -1204,6 +1299,35 @@ Deno.serve(async (req: Request) => {
         const brut = text(pref?.email_notification, 120).toLowerCase();
         if (EMAIL_VALIDE.test(brut)) emailSecours = brut;
       }
+      // Commission réellement appliquée (remise de lancement/fidélité
+      // comprise) : recalculée pour la boutique, affichée dans le mode
+      // boutiquier et enregistrée sur chaque article si elle diffère.
+      const remise = await remiseBoutique(supabaseAdmin, auth.etat.nomAffiche || body.nom_boutique);
+      const commissionsStockees = new Map<number, number>();
+      for (const p of mes) commissionsStockees.set(Number(p.id), Number(p.commission ?? -1));
+      const articlesParCommission = new Map<number, number[]>();
+      for (const p of mes) {
+        const prix = Math.max(0, Math.round(Number(p.prix) || 0));
+        const commission = prix > 0
+          ? appliquerRemiseCommission(calculerCommissionPrimeService(prix), remise.coefficient)
+          : 0;
+        p.commission = commission;
+        p.remise_pct = remise.remise_pct;
+        if (prix > 0 && commissionsStockees.get(Number(p.id)) !== commission) {
+          const ids = articlesParCommission.get(commission) || [];
+          ids.push(Number(p.id));
+          articlesParCommission.set(commission, ids);
+        }
+      }
+      for (const [commission, ids] of articlesParCommission) {
+        const { error: erreurCommission } = await supabaseAdmin
+          .from("produits")
+          .update({ commission })
+          .in("id", ids);
+        if (erreurCommission) {
+          console.error("[mes-produits] mise à jour commission impossible", erreurCommission.message);
+        }
+      }
       return jsonResponse(req, {
         success: true,
         nom_affiche: auth.etat.nomAffiche,
@@ -1218,6 +1342,8 @@ Deno.serve(async (req: Request) => {
           categorie_id: p.categorie_id,
           sous_categorie_id: p.sous_categorie_id,
           masque: p.masque,
+          commission: p.commission,
+          remise_pct: p.remise_pct,
         })),
       });
     }
@@ -1462,7 +1588,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: tous, error: erreurLecture } = await supabaseAdmin
         .from("produits")
-        .select("id, nom, prix, stock, masque, nom_boutique")
+        .select("id, nom, prix, stock, masque, nom_boutique, commission")
         .order("created_at", { ascending: false })
         .limit(1_000);
       if (erreurLecture) return jsonResponse(req, { error: "Catalogue indisponible" }, 500);
@@ -1470,6 +1596,7 @@ Deno.serve(async (req: Request) => {
         .map((p) => p as unknown as Record<string, unknown>)
         .find((p) => Number(p.id) === Number(body.id) && canonBoutique(p.nom_boutique) === auth.nomCle);
       if (!produit) return jsonResponse(req, { error: "Article introuvable dans votre boutique" }, 404);
+      const nomBoutiqueCommission = produit.nom_boutique;
 
       const changements: Record<string, unknown> = {};
       const nouveauNom = text(body.nom, 160);
@@ -1485,7 +1612,7 @@ Deno.serve(async (req: Request) => {
         changements.prix = nouveauPrix;
         // La commission est calculée à part (5 %, minimum 100 FCFA) : elle
         // n'est jamais ajoutée au prix affiché, qui reste celui saisi ici.
-        changements.commission = calculerCommissionPrimeService(nouveauPrix);
+        changements.commission = await commissionEffectivePourBoutique(supabaseAdmin, nomBoutiqueCommission, nouveauPrix);
       }
       if (body.stock !== undefined && body.stock !== null && body.stock !== "") {
         const nouveauStock = Math.round(Number(body.stock));
@@ -1509,7 +1636,7 @@ Deno.serve(async (req: Request) => {
         .from("produits")
         .update(changements)
         .eq("id", Number(produit.id) as number)
-        .select("id, nom, prix, stock, masque")
+        .select("id, nom, prix, stock, masque, commission")
         .single();
       if (erreurUpdate) return jsonResponse(req, { error: "Enregistrement impossible : " + erreurUpdate.message }, 500);
 
@@ -1673,6 +1800,24 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    /* -------------------- 4bis. ADMIN : COMMISSION RÉELLEMENT APPLIQUÉE -------------------- */
+    // Renvoie la commission d'un article pour une boutique, remise de
+    // lancement ou de fidélité comprise. Utilisée par le formulaire admin.
+    if (action === "admin-commission") {
+      const denied = await requireAdmin(req);
+      if (denied) return denied;
+      const prix = Math.round(Number(body.prix));
+      if (!Number.isFinite(prix) || prix < 0) return jsonResponse(req, { error: "Prix invalide" }, 400);
+      const remise = await remiseBoutique(supabaseAdmin, text(body.nom_boutique, 160));
+      const commissionBase = calculerCommissionPrimeService(prix);
+      return jsonResponse(req, {
+        success: true,
+        commission: appliquerRemiseCommission(commissionBase, remise.coefficient),
+        commission_base: commissionBase,
+        remise_pct: remise.remise_pct,
+      });
+    }
+
     /* -------------------- 5. ADMIN : MODIFIER UN ARTICLE -------------------- */
     if (action === "admin-modifier") {
       const denied = await requireAdmin(req);
@@ -1682,6 +1827,12 @@ Deno.serve(async (req: Request) => {
       }
       const id = Number(body.id);
       if (!Number.isFinite(id) || id <= 0) return jsonResponse(req, { error: "Article manquant" }, 400);
+      const { data: articleAdmin } = await supabaseAdmin
+        .from("produits")
+        .select("nom_boutique")
+        .eq("id", id)
+        .maybeSingle();
+      const nomBoutiqueCommission = articleAdmin?.nom_boutique;
       const changements: Record<string, unknown> = {};
       const nouveauNom = text(body.nom, 160);
       if (nouveauNom) {
@@ -1696,7 +1847,7 @@ Deno.serve(async (req: Request) => {
         changements.prix = nouveauPrix;
         // La commission est calculée à part (5 %, minimum 100 FCFA) : elle
         // n'est jamais ajoutée au prix affiché, qui reste celui saisi ici.
-        changements.commission = calculerCommissionPrimeService(nouveauPrix);
+        changements.commission = await commissionEffectivePourBoutique(supabaseAdmin, nomBoutiqueCommission, nouveauPrix);
       }
       if (body.stock !== undefined && body.stock !== null && body.stock !== "") {
         const nouveauStock = Math.round(Number(body.stock));
@@ -1715,7 +1866,7 @@ Deno.serve(async (req: Request) => {
         .from("produits")
         .update(changements)
         .eq("id", Number(id) as number)
-        .select("id, nom, prix, stock, masque")
+        .select("id, nom, prix, stock, masque, commission")
         .single();
       if (erreurUpdate) return jsonResponse(req, { error: "Enregistrement impossible : " + erreurUpdate.message }, 500);
       return jsonResponse(req, { success: true, produit: misAJour });

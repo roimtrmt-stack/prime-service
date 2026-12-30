@@ -1136,10 +1136,12 @@ Deno.serve(async (req: Request) => {
         ? COMMISSION_REMISE_FIDELITE
         : 1;
       const commission = appliquerRemiseCommission(commissionBase, coefficient);
-      if (commissionBase !== commissionStockee) {
+      // On enregistre sur l'article la commission réellement appliquée
+      // (remise comprise), pour que le boutiquier et l'admin voient le bon montant.
+      if (commission !== commissionStockee) {
         const { error: erreurMajCatalogue } = await supabaseAdmin
           .from("produits")
-          .update({ commission: commissionBase })
+          .update({ commission })
           .eq("id", product.id);
         if (erreurMajCatalogue) {
           console.error("[catalogue] mise à jour commission impossible", product.id, erreurMajCatalogue.message);

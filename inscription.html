@@ -1185,6 +1185,45 @@ function calculerCommissionPrimeService(prixBase){
   return Math.round(Math.min(Math.max(CONFIG.COMMISSION_MIN_FCFA, plafonnee), base) / 100) * 100;
 }
 
+// Courbe de commission : une boutique nouvelle (premier article il y a moins
+// de 3 mois) paie 30 % de moins pendant ses 3 premiers mois. La remise
+// fidélité est recalculée côté serveur à la commande et dans l'espace
+// boutiquier.
+const COMMISSION_REMISE_LANCEMENT = 0.7;
+const COMMISSION_LANCEMENT_JOURS = 90;
+async function coefficientLancementBoutique(nomBoutique){
+  const cle = String(nomBoutique || "").trim().toLocaleLowerCase("fr-FR").replace(/\s+/g, " ");
+  if(!cle) return 1;
+  try{
+    let premier = 0;
+    for(let depart = 0; depart < 5000; depart += 1000){
+      const { data, error } = await supabaseClient
+        .from("produits")
+        .select("created_at, nom_boutique")
+        .order("created_at", { ascending: true })
+        .range(depart, depart + 999);
+      if(error || !Array.isArray(data) || data.length === 0) break;
+      for(const ligne of data){
+        const nom = String(ligne?.nom_boutique || "").trim().toLocaleLowerCase("fr-FR").replace(/\s+/g, " ");
+        if(nom !== cle) continue;
+        const date = Date.parse(String(ligne?.created_at || ""));
+        if(Number.isFinite(date)){ premier = date; break; }
+      }
+      if(premier || data.length < 1000) break;
+    }
+    if(!premier) return COMMISSION_REMISE_LANCEMENT; // premiere publication de la boutique
+    return (Date.now() - premier) < COMMISSION_LANCEMENT_JOURS * 24 * 60 * 60 * 1000 ? COMMISSION_REMISE_LANCEMENT : 1;
+  }catch(e){
+    return 1;
+  }
+}
+function commissionBoutique(prixBase, coefficient){
+  const base = calculerCommissionPrimeService(prixBase);
+  if(!(coefficient > 0) || coefficient >= 1) return base;
+  const remisee = Math.ceil((base * coefficient) / 100) * 100;
+  return Math.max(CONFIG.COMMISSION_MIN_FCFA, Math.min(base, remisee));
+}
+
 let supabaseClient = null;
 
 // Lance l’optimisation immédiatement sans attendre sa fin. Le cron Supabase
@@ -1871,7 +1910,7 @@ async function traiterEtPublierArticle(articleData, nomBoutiquier, nomBoutique, 
     // ajoutée à l'article. Elle reste calculée à part, pour le suivi interne
     // visible uniquement par le propriétaire et le boutiquier.
     prix: Number(articleData.prixSaisi),
-    commission: calculerCommissionPrimeService(Number(articleData.prixSaisi)),
+    commission: commissionBoutique(Number(articleData.prixSaisi), await coefficientLancementBoutique(nomBoutique)),
     stock: 999,
     image_url: imageUrl,
     nom_boutiquier: nomBoutiquier,
@@ -2147,6 +2186,7 @@ async function envoyerSoumission(event){
       // 2. Créer le FormData pour l'envoi multipart (texte + photos)
       const formDataDiscord = new FormData();
       const embedsPayload = [];
+      const coefficientBoutique = await coefficientLancementBoutique(nomBoutique);
 
       // On récupère les détails de chaque article pour le message
       photosAjoutees.forEach((photo, index) => {
@@ -2158,7 +2198,7 @@ async function envoyerSoumission(event){
           const champPrix = document.querySelector(`.prix-photo[data-photo-id="${photo.id}"]`);
           const nomArticle = champNom ? champNom.value.trim() : "Article";
           const prixSaisi = nombreDepuisSaisiePrix(champPrix?.value);
-          const commissionArticle = calculerCommissionPrimeService(prixSaisi);
+          const commissionArticle = commissionBoutique(prixSaisi, coefficientBoutique);
 
           discordTexte += `\n▪️ **${resultat.nom || nomArticle}** — ${prixSaisi.toLocaleString("fr-FR")} FCFA — ${actionLabel} (commission ${commissionArticle.toLocaleString("fr-FR")} FCFA)`;
 

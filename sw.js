@@ -1,6 +1,6 @@
 // Service worker : rend le site installable, consultable hors-ligne et capable
 // de gérer les notifications de commandes boutique et les annonces générales.
-const CACHE_NAME = "prime-service-cache-v49";
+const CACHE_NAME = "prime-service-cache-v50";
 const RESSOURCES_ESSENTIELLES = [
   "./",
   "./index.html",
