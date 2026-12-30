@@ -129,7 +129,16 @@
   </section>
 
   <a class="retour" href="mes-articles.html">← Retour à mes articles</a>
-  <a class="contact" href="nouveautes.html" style="margin-top:10px;">✨ Voir les nouveautés du site</a>
+  <a id="btnNouveautesTemp" class="contact" href="nouveautes.html" style="margin-top:10px;">✨ Voir les nouveautés du site</a>
+  <script>
+    (function(){ try{
+      var expiry = Date.parse("2027-01-02T00:00:00Z");
+      if(Date.now() >= expiry){
+        var b = document.getElementById("btnNouveautesTemp");
+        if(b) b.style.display = "none";
+      }
+    }catch(e){} })();
+  </script>
 
   <p class="pied">Prime Service — Livraison à domicile à Bamako</p>
 </main>

@@ -389,7 +389,16 @@
     </div>
   </section>
 
-  <a class="btn-lien vert" href="nouveautes.html" style="margin-top:10px;">✨ Voir les nouveautés du site</a>
+  <a id="btnNouveautesTemp" class="btn-lien vert" href="nouveautes.html" style="margin-top:10px;">✨ Voir les nouveautés du site</a>
+  <script>
+    (function(){ try{
+      var expiry = Date.parse("2027-01-02T00:00:00Z");
+      if(Date.now() >= expiry){
+        var b = document.getElementById("btnNouveautesTemp");
+        if(b) b.style.display = "none";
+      }
+    }catch(e){} })();
+  </script>
 
   <p class="pied-conditions">
     <a href="conditions-utilisation.html">📋 Conditions d'utilisation</a>
