@@ -29,6 +29,16 @@ TABLES = [
     "abonnements_push",
     "traitements_images_produits",
     "site_visites",
+    # Tables ajoutées après la première copie de veille (30/12/2026)
+    "acces_boutiquiers",
+    "alertes_quotidiennes",
+    "appareils_boutique",
+    "boutiques_bloquees",
+    "commissions_reclamees",
+    "commissions_semaine_payees",
+    "journal_articles",
+    "preferences_notification",
+    "relances_commission",
 ]
 
 DDL = """
@@ -104,7 +114,8 @@ CREATE TABLE IF NOT EXISTS notifications_boutiquiers (
   escalated_at TEXT,
   last_error TEXT,
   read_started_at TEXT,
-  relance_generale INTEGER DEFAULT 0
+  relance_generale INTEGER DEFAULT 0,
+  email_envoye_le TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS notifications_boutiquiers_ack_token_idx
   ON notifications_boutiquiers (ack_token) WHERE ack_token IS NOT NULL;
@@ -131,7 +142,8 @@ CREATE TABLE IF NOT EXISTS site_visites (
   created_at TEXT NOT NULL DEFAULT (STRFTIME('%Y-%m-%dT%H:%M:%fZ','now')),
   visit_day TEXT NOT NULL,
   visitor_hash TEXT NOT NULL,
-  path TEXT NOT NULL DEFAULT '/'
+  path TEXT NOT NULL DEFAULT '/',
+  page TEXT
 );
 CREATE INDEX IF NOT EXISTS site_visites_day_hash_idx ON site_visites (visit_day, visitor_hash);
 CREATE INDEX IF NOT EXISTS site_visites_created_at_idx ON site_visites (created_at);
@@ -154,6 +166,111 @@ CREATE UNIQUE INDEX IF NOT EXISTS traitements_images_produits_produit_id_source_
   ON traitements_images_produits (produit_id, source_image_url);
 CREATE INDEX IF NOT EXISTS traitements_images_produits_pending_idx
   ON traitements_images_produits (status, next_attempt_at, created_at);
+
+CREATE TABLE IF NOT EXISTS alertes_quotidiennes (
+  cle TEXT PRIMARY KEY,
+  derniere_envoi TEXT,
+  maj_le TEXT
+);
+
+CREATE TABLE IF NOT EXISTS commissions_reclamees (
+  nom_boutique TEXT PRIMARY KEY,
+  total_reclame INTEGER DEFAULT 0,
+  reclame_le TEXT
+);
+
+CREATE TABLE IF NOT EXISTS commissions_semaine_payees (
+  nom_cle TEXT NOT NULL,
+  semaine TEXT NOT NULL,
+  nom_affiche TEXT,
+  montant INTEGER DEFAULT 0,
+  commandes INTEGER DEFAULT 0,
+  paye_le TEXT,
+  PRIMARY KEY (nom_cle, semaine)
+);
+
+CREATE TABLE IF NOT EXISTS boutiques_bloquees (
+  id INTEGER PRIMARY KEY,
+  nom_boutique TEXT UNIQUE,
+  nom_affiche TEXT,
+  telephone_boutique TEXT,
+  bloque_le TEXT,
+  motif TEXT,
+  automatique INTEGER DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS acces_boutiquiers (
+  id INTEGER PRIMARY KEY,
+  nom_cle TEXT UNIQUE,
+  nom_affiche TEXT,
+  telephone_boutique TEXT,
+  code_hash TEXT,
+  code_expires_at TEXT,
+  code_tentatives INTEGER DEFAULT 0,
+  dernier_code_demande_le TEXT,
+  token_hash TEXT,
+  token_expires_at TEXT,
+  maj_le TEXT,
+  code_partage TEXT,
+  code_revele_le TEXT,
+  code_visible_jusqua TEXT,
+  code_revele_jour TEXT,
+  code_revele_fois INTEGER DEFAULT 0,
+  recuperation_hash TEXT,
+  recuperation_expire_le TEXT,
+  recuperation_tentatives INTEGER DEFAULT 0,
+  recuperation_derniere_demande TEXT,
+  recuperation_jour TEXT,
+  recuperation_demandes_jour INTEGER DEFAULT 0,
+  code_verrou_jusqua TEXT
+);
+
+CREATE TABLE IF NOT EXISTS appareils_boutique (
+  id INTEGER PRIMARY KEY,
+  nom_cle TEXT NOT NULL,
+  empreinte TEXT NOT NULL,
+  libelle TEXT,
+  cree_le TEXT,
+  dernier_usage TEXT,
+  revoque_le TEXT,
+  UNIQUE (nom_cle, empreinte)
+);
+CREATE INDEX IF NOT EXISTS appareils_boutique_nom_idx
+  ON appareils_boutique (nom_cle) WHERE revoque_le IS NULL;
+
+CREATE TABLE IF NOT EXISTS journal_articles (
+  id INTEGER PRIMARY KEY,
+  nom_cle TEXT,
+  nom_boutique TEXT,
+  produit_id INTEGER,
+  nom_article TEXT,
+  type TEXT,
+  ancienne_valeur TEXT,
+  nouvelle_valeur TEXT,
+  created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS journal_articles_boutique_idx
+  ON journal_articles (nom_cle, created_at);
+
+CREATE TABLE IF NOT EXISTS preferences_notification (
+  id INTEGER PRIMARY KEY,
+  telephone_boutique TEXT UNIQUE,
+  nom_boutique TEXT,
+  mode_notification TEXT DEFAULT 'notification',
+  email_notification TEXT,
+  maj_le TEXT
+);
+
+CREATE TABLE IF NOT EXISTS relances_commission (
+  nom_cle TEXT NOT NULL,
+  semaine TEXT NOT NULL,
+  creneau TEXT NOT NULL,
+  nom_affiche TEXT,
+  montant INTEGER DEFAULT 0,
+  canal TEXT,
+  envoye_le TEXT,
+  PRIMARY KEY (nom_cle, semaine, creneau)
+);
 
 CREATE TABLE IF NOT EXISTS _veille_meta (
   cle TEXT PRIMARY KEY,
@@ -273,12 +390,9 @@ def main():
     db.commit()
 
     exactes = post_sql(jeton, ref,
-                       "SELECT (SELECT COUNT(*) FROM public.parametres) AS parametres,"
-                       "(SELECT COUNT(*) FROM public.produits) AS produits,"
-                       "(SELECT COUNT(*) FROM public.commandes) AS commandes,"
-                       "(SELECT COUNT(*) FROM public.abonnements_push) AS abonnements_push,"
-                       "(SELECT COUNT(*) FROM public.site_visites) AS site_visites,"
-                       "(SELECT COUNT(*) FROM public.traitements_images_produits) AS traitements_images_produits;")
+                       "SELECT " + ", ".join(
+                           f"(SELECT COUNT(*) FROM public.{t}) AS {t}" for t in TABLES
+                       ) + ";")
     if isinstance(exactes, list) and exactes:
         print("Décomptes exacts côté Supabase :", json.dumps(exactes[0], ensure_ascii=False))
 

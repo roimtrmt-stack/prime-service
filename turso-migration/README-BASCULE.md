@@ -13,14 +13,25 @@ commandes nouvelles tant que vous ne demandez pas la bascule.
 | `charger-turso.mjs` | Charge `prime-service-veille.sql` dans une base Turso et vérifie les décomptes. Jeton Turso lu depuis un fichier local, jamais affiché. |
 | `prime-service-veille.db` / `.sql` | Copie de veille (générés ; le `.db` n'est pas commité, voir `.gitignore`). |
 
-## État de la préparation
+## État de la préparation (mise à jour le 30/12/2026)
 
-- Schéma complet des 9 tables `public` copié en SQLite/libSQL
+- Schéma complet des **18 tables `public`** copié en SQLite/libSQL
   (`parametres`, `produits`, `commandes`, `notifications_generales`,
   `notifications_boutiquiers`, `suivis_notifications_boutiquiers`,
-  `abonnements_push`, `traitements_images_produits`, `site_visites`),
-  avec les index utiles (unique `ack_token`, index visites, file d'images…).
-- Données actuelles copiées telles quelles (id, timestamps ISO…).
+  `abonnements_push`, `traitements_images_produits`, `site_visites`,
+  `acces_boutiquiers`, `alertes_quotidiennes`, `appareils_boutique`,
+  `boutiques_bloquees`, `commissions_reclamees`,
+  `commissions_semaine_payees`, `journal_articles`,
+  `preferences_notification`, `relances_commission`), avec les index utiles
+  (clés uniques, unique `ack_token`, index visites, file d'images…).
+- Colonnes récentes ajoutées : `notifications_boutiquiers.email_envoye_le`,
+  `site_visites.page`.
+- `exporter-supabase.py` et `charger-turso.mjs` couvrent ces 18 tables ;
+  les décomptes de contrôle sont calculés sur la même liste.
+- Données de la copie de veille actuelles datent du 22/10/2026 : à rafraîchir
+  avec un jeton Supabase (`sbp_...`) avant toute vraie bascule.
+- Rien n'est encore branché sur le site actif : la bascule reste à faire
+  (voir plus bas).
 
 ## Relancer une copie de veille fraîche
 

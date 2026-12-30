@@ -84,6 +84,15 @@ const TABLES_VERIF = [
   "abonnements_push",
   "traitements_images_produits",
   "site_visites",
+  "acces_boutiquiers",
+  "alertes_quotidiennes",
+  "appareils_boutique",
+  "boutiques_bloquees",
+  "commissions_reclamees",
+  "commissions_semaine_payees",
+  "journal_articles",
+  "preferences_notification",
+  "relances_commission",
 ];
 
 console.log("\nVérification après chargement :");
