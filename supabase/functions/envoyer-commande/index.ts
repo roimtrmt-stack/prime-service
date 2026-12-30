@@ -174,13 +174,116 @@ const ORANGE_PAYMENT_NUMBER = (Deno.env.get("ORANGE_PAYMENT_NUMBER") || "9413440
 // à modifier simultanément des deux côtés.
 const COMMISSION_MIN_FCFA = 100;
 const TAUX_COMMISSION_PCT = 5;
+const COMMISSION_PLAFOND_FCFA = 5000;
 function calculerCommissionPrimeService(prixBase: number): number {
   const base = Math.max(0, Math.round(Number(prixBase) || 0));
   if (base <= 0) return 0;
   if (base < COMMISSION_MIN_FCFA) return COMMISSION_MIN_FCFA;
   const multipleDe100 = Math.ceil((base * TAUX_COMMISSION_PCT) / 10000) * 100;
-  return Math.round(Math.min(Math.max(COMMISSION_MIN_FCFA, multipleDe100), base) / 100) * 100;
+  // Plafond par article : jamais plus de 5 000 FCFA de commission.
+  const plafonnee = Math.min(multipleDe100, COMMISSION_PLAFOND_FCFA);
+  return Math.round(Math.min(Math.max(COMMISSION_MIN_FCFA, plafonnee), base) / 100) * 100;
 }
+// 📈 Courbe de commission par boutique, appliquée au moment de la commande sur
+// la commission réellement due :
+//  1. Lancement : −30 % pendant les 3 premiers mois (90 jours) de la boutique ;
+//  2. Standard : barème plein ;
+//  3. Fidélité : −10 % le mois suivant 2 mois avec au moins 300 articles
+//     commandés. Le site ne suit pas la livraison : on compte les articles
+//     commandés, lus dans commandes.articles.
+const COMMISSION_REMISE_LANCEMENT = 0.7;
+const COMMISSION_LANCEMENT_MOIS = 3;
+const COMMISSION_REMISE_FIDELITE = 0.9;
+const COMMISSION_SEUIL_FIDELITE_ARTICLES = 300;
+
+function appliquerRemiseCommission(commissionBase: number, coefficient: number): number {
+  if (!(coefficient > 0) || coefficient >= 1) return commissionBase;
+  const remisee = Math.ceil((commissionBase * coefficient) / 100) * 100;
+  return Math.max(COMMISSION_MIN_FCFA, Math.min(commissionBase, remisee));
+}
+
+function canonBoutique(value: unknown): string {
+  return String(value ?? "").trim().toLocaleLowerCase("fr-FR").replace(/\s+/g, " ");
+}
+
+type ReglagesRemiseBoutique = { lancement: boolean; fidelite: boolean };
+
+async function reglagesRemisesBoutiques(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  noms: string[],
+): Promise<Map<string, ReglagesRemiseBoutique>> {
+  const resultat = new Map<string, ReglagesRemiseBoutique>();
+  const cles = new Set(noms.map(canonBoutique).filter(Boolean));
+  if (cles.size === 0) return resultat;
+  const maintenant = Date.now();
+  const debutLancement = maintenant - COMMISSION_LANCEMENT_MOIS * 30 * 24 * 60 * 60 * 1000;
+  const dateDuJour = new Date(maintenant);
+  const debutFidelite = Date.UTC(dateDuJour.getUTCFullYear(), dateDuJour.getUTCMonth() - 2, 1);
+  const debutMoisCourant = Date.UTC(dateDuJour.getUTCFullYear(), dateDuJour.getUTCMonth(), 1);
+
+  // 1. Date du premier article de chaque boutique concernée.
+  const premierArticle = new Map<string, number>();
+  const TAILLE_LOT = 1_000;
+  for (let depart = 0; ; depart += TAILLE_LOT) {
+    const { data, error } = await supabaseAdmin
+      .from("produits")
+      .select("created_at, nom_boutique")
+      .order("created_at", { ascending: true })
+      .range(depart, depart + TAILLE_LOT - 1);
+    if (error) throw new Error(`lecture produits impossible : ${error.message}`);
+    if (!data || data.length === 0) break;
+    for (const ligne of data) {
+      const enregistrement = ligne as Record<string, unknown>;
+      const cle = canonBoutique(enregistrement.nom_boutique);
+      if (!cles.has(cle) || premierArticle.has(cle)) continue;
+      const date = Date.parse(String(enregistrement.created_at || ""));
+      if (Number.isFinite(date)) premierArticle.set(cle, date);
+    }
+    if (data.length < TAILLE_LOT) break;
+  }
+
+  const aCompter = new Set<string>();
+  for (const cle of cles) {
+    const premier = premierArticle.get(cle);
+    const enLancement = premier !== undefined && premier > debutLancement;
+    resultat.set(cle, { lancement: enLancement, fidelite: false });
+    if (!enLancement) aCompter.add(cle);
+  }
+  if (aCompter.size === 0) return resultat;
+
+  // 2. Articles commandés par ces boutiques sur les 2 mois précédents.
+  const quantites = new Map<string, number>();
+  for (let depart = 0; ; depart += TAILLE_LOT) {
+    const { data, error } = await supabaseAdmin
+      .from("commandes")
+      .select("articles")
+      .gte("created_at", new Date(debutFidelite).toISOString())
+      .lt("created_at", new Date(debutMoisCourant).toISOString())
+      .range(depart, depart + TAILLE_LOT - 1);
+    if (error) throw new Error(`lecture commandes impossible : ${error.message}`);
+    if (!data || data.length === 0) break;
+    for (const ligne of data) {
+      const articles = Array.isArray(ligne?.articles) ? ligne.articles : [];
+      for (const article of articles) {
+        if (!article || typeof article !== "object") continue;
+        const item = article as Record<string, unknown>;
+        const cle = canonBoutique(item.nom_boutique);
+        if (!aCompter.has(cle)) continue;
+        const quantite = Math.max(0, Math.round(numberOrNull(item.quantite) ?? 0));
+        quantites.set(cle, (quantites.get(cle) ?? 0) + quantite);
+      }
+    }
+    if (data.length < TAILLE_LOT) break;
+  }
+  for (const cle of aCompter) {
+    const reglage = resultat.get(cle);
+    if (reglage && (quantites.get(cle) ?? 0) >= COMMISSION_SEUIL_FIDELITE_ARTICLES) {
+      reglage.fidelite = true;
+    }
+  }
+  return resultat;
+}
+
 const rateState = new Map<string, { started: number; count: number }>();
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_REQUESTS = 20;
@@ -973,6 +1076,18 @@ Deno.serve(async (req: Request) => {
       (products as Product[]).map((product) => [Number(product.id), product]),
     );
 
+    // Courbe de commission par boutique (si la lecture échoue, on garde le
+    // barème plein : une commande ne doit jamais être bloquée pour ça).
+    let remisesBoutiques = new Map<string, ReglagesRemiseBoutique>();
+    try {
+      remisesBoutiques = await reglagesRemisesBoutiques(
+        supabaseAdmin,
+        (products as Product[]).map((produit) => String(produit.nom_boutique || "")),
+      );
+    } catch (erreurRemises) {
+      console.error("[commission] remises indisponibles", erreurRemises instanceof Error ? erreurRemises.message : erreurRemises);
+    }
+
     // Note : la liste des boutiques bloquées est petite (quelques lignes) ;
     // on la charge intégralement puis on compare en JS en ignorant la casse
     // et les espaces, comme le navigateur.
@@ -1013,11 +1128,18 @@ Deno.serve(async (req: Request) => {
       // boutiquier. Une commission enregistrée incohérente est recalculée
       // sur le prix affiché, sans jamais changer ce prix.
       const commissionStockee = Math.max(0, numberOrNull(product.commission) ?? 0);
-      const commission = Math.max(0, calculerCommissionPrimeService(price));
-      if (commission !== commissionStockee) {
+      const commissionBase = Math.max(0, calculerCommissionPrimeService(price));
+      const reglageBoutique = remisesBoutiques.get(canonBoutique(product.nom_boutique));
+      const coefficient = reglageBoutique?.lancement
+        ? COMMISSION_REMISE_LANCEMENT
+        : reglageBoutique?.fidelite
+        ? COMMISSION_REMISE_FIDELITE
+        : 1;
+      const commission = appliquerRemiseCommission(commissionBase, coefficient);
+      if (commissionBase !== commissionStockee) {
         const { error: erreurMajCatalogue } = await supabaseAdmin
           .from("produits")
-          .update({ commission })
+          .update({ commission: commissionBase })
           .eq("id", product.id);
         if (erreurMajCatalogue) {
           console.error("[catalogue] mise à jour commission impossible", product.id, erreurMajCatalogue.message);

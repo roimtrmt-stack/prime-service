@@ -533,4 +533,32 @@ assert.match(index, /function rendreVitrineAleatoire\(/);
 assert.match(index, /graineVitrine/);
 assert.match(index, /rendreVitrineAleatoire\(\);/);
 
+// Commission « 5 % plafonné » (barème B) + courbe : plafond 5 000 FCFA par
+// article, −30 % les 3 premiers mois, −10 % si 300 articles commandés sur 2 mois.
+assert.match(index, /COMMISSION_PLAFOND_FCFA: 5000/);
+assert.match(inscriptionPage, /COMMISSION_PLAFOND_FCFA: 5000/);
+assert.match(orderFunction, /COMMISSION_PLAFOND_FCFA = 5000/);
+assert.match(boutiqueAccessFunction, /COMMISSION_PLAFOND_FCFA = 5000/);
+assert.match(index, /Math\.min\(multipleDe100, CONFIG\.COMMISSION_PLAFOND_FCFA\)/);
+assert.match(inscriptionPage, /Math\.min\(multipleDe100, CONFIG\.COMMISSION_PLAFOND_FCFA\)/);
+assert.match(orderFunction, /const plafonnee = Math\.min\(multipleDe100, COMMISSION_PLAFOND_FCFA\)/);
+assert.match(boutiqueAccessFunction, /const plafonnee = Math\.min\(multipleDe100, COMMISSION_PLAFOND_FCFA\)/);
+assert.match(orderFunction, /COMMISSION_REMISE_LANCEMENT = 0\.7/);
+assert.match(orderFunction, /COMMISSION_LANCEMENT_MOIS = 3/);
+assert.match(orderFunction, /COMMISSION_REMISE_FIDELITE = 0\.9/);
+assert.match(orderFunction, /COMMISSION_SEUIL_FIDELITE_ARTICLES = 300/);
+assert.match(orderFunction, /appliquerRemiseCommission\(commissionBase, coefficient\)/);
+assert.match(orderFunction, /reglagesRemisesBoutiques/);
+assert.match(orderFunction, /\.update\(\{ commission: commissionBase \}\)/);
+const commissionPlafondMigration = await read("supabase/migrations/202612310001_commission_plafond_5000.sql");
+assert.match(commissionPlafondMigration, /ceil\(\(prix::numeric \* 5\) \/ 10000\) \* 100/);
+assert.match(commissionPlafondMigration, /least\(ceil\(\(prix::numeric \* 5\) \/ 10000\) \* 100, 5000\)/);
+assert.match(commissionPlafondMigration, /greatest\(/);
+assert.doesNotMatch(commissionPlafondMigration, /set\s+prix\s*=/i);
+const annonceSemaine = await read("annonce-semaine.html");
+assert.match(annonceSemaine, /5 000 FCFA/);
+assert.match(annonceSemaine, /Lancement/);
+assert.match(annonceSemaine, /Fidélité/);
+assert.match(serviceWorker, /annonce-semaine\.html/);
+
 console.log("OK: frontend syntax, secure order path, push preserved, Orange SMS paths, owner-only inscription path, unreachable-shop control and Storage upload checks");

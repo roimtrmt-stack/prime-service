@@ -2406,7 +2406,7 @@ window.addEventListener('orientationchange', function() {
       <input type="number" id="prixArticleAdmin" class="champ" placeholder="Ex : 65000" min="1000" max="50000000" step="1" oninput="actualiserPrixFinalAdmin()" required>
       <p id="prixFinalApercuAdmin" style="margin:-8px 0 12px;color:#9a3412;font-weight:700;">Prix affiché au client : — FCFA</p>
 
-      <label class="label">Commission Prime Service — calculée automatiquement selon le prix (5 %, arrondie au multiple de 100, minimum 100 FCFA). Visible uniquement par vous et le boutiquier : jamais ajoutée au prix ni montrée au client.</label>
+      <label class="label">Commission Prime Service — calculée automatiquement selon le prix (5 %, plafonnée à 5 000 FCFA par article, arrondie au multiple de 100, minimum 100 FCFA ; remise de lancement −30 % les 3 premiers mois et remise fidélité −10 % pour une boutique à 300 articles commandés sur 2 mois). Visible uniquement par vous et le boutiquier : jamais ajoutée au prix ni montrée au client.</label>
       <input type="number" id="commissionArticleAdmin" class="champ" min="100" readonly required>
 
       <input type="hidden" id="stockArticleAdmin" value="999">
@@ -2478,6 +2478,8 @@ const CONFIG = {
   // Jamais de montants du type 314/456/324 : uniquement 100, 300, 500…
   COMMISSION_MIN_FCFA: 100,
   TAUX_COMMISSION_PCT: 5,
+  // Plafond par article : au-delà de 5 000 FCFA de commission, on ne prend plus rien.
+  COMMISSION_PLAFOND_FCFA: 5000,
 };
 
 /* Plafond réaliste d'un article : au-delà, c'est une faute de frappe ou un
@@ -2510,8 +2512,10 @@ function calculerCommissionPrimeService(prixBase){
   if(base < CONFIG.COMMISSION_MIN_FCFA) return CONFIG.COMMISSION_MIN_FCFA;
   // 5 % de la base, arrondis au multiple de 100 supérieur (base × 5 / 10000 paliers).
   const multipleDe100 = Math.ceil((base * CONFIG.TAUX_COMMISSION_PCT) / 10000) * 100;
+  // Plafond par article : jamais plus de 5 000 FCFA de commission.
+  const plafonnee = Math.min(multipleDe100, CONFIG.COMMISSION_PLAFOND_FCFA);
   // Jamais plus que le prix de base, jamais en dessous du minimum du service.
-  return Math.round(Math.min(Math.max(CONFIG.COMMISSION_MIN_FCFA, multipleDe100), base) / 100) * 100;
+  return Math.round(Math.min(Math.max(CONFIG.COMMISSION_MIN_FCFA, plafonnee), base) / 100) * 100;
 }
 const NOTIFICATION_LOGO_URL = new URL("./logo-prime-service.png", window.location.href).href;
 

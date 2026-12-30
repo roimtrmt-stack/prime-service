@@ -57,12 +57,15 @@ const PRIX_MINIMUM = 1000;
 // supérieur, minimum 100 FCFA. Elle n'est jamais ajoutée au prix.
 const COMMISSION_MIN_FCFA = 100;
 const TAUX_COMMISSION_PCT = 5;
+const COMMISSION_PLAFOND_FCFA = 5000;
 function calculerCommissionPrimeService(prixBase: number): number {
   const base = Math.max(0, Math.round(Number(prixBase) || 0));
   if (base <= 0) return 0;
   if (base < COMMISSION_MIN_FCFA) return COMMISSION_MIN_FCFA;
   const multipleDe100 = Math.ceil((base * TAUX_COMMISSION_PCT) / 10000) * 100;
-  return Math.round(Math.min(Math.max(COMMISSION_MIN_FCFA, multipleDe100), base) / 100) * 100;
+  // Plafond par article : jamais plus de 5 000 FCFA de commission.
+  const plafonnee = Math.min(multipleDe100, COMMISSION_PLAFOND_FCFA);
+  return Math.round(Math.min(Math.max(COMMISSION_MIN_FCFA, plafonnee), base) / 100) * 100;
 }
 const SITE_ORIGIN = "https://roimtrmt-stack.github.io/prime-service";
 const ALLOWED_ORIGINS = new Set([
