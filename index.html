@@ -1626,6 +1626,37 @@ body.merci-client-verrouillee .btn-options{
   object-fit:cover;
   border-radius:8px;
 }
+/* Zoom plein écran au clic sur la photo d'un article (mode boutiquier) */
+.apercuArticleBoutiquier{ cursor:zoom-in; }
+.vue-pleine-ecran-photo{
+  position:fixed;
+  inset:0;
+  background:rgba(10,10,10,.92);
+  z-index:1200;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+}
+.vue-pleine-ecran-photo img{
+  max-width:100%;
+  max-height:100%;
+  border-radius:10px;
+  box-shadow:0 10px 40px rgba(0,0,0,.5);
+}
+.vue-pleine-ecran-photo .fermer-visionneuse{
+  position:absolute;
+  top:18px;
+  right:18px;
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  border:none;
+  background:rgba(255,255,255,.15);
+  color:#fff;
+  font-size:20px;
+  cursor:pointer;
+}
 .btn-retirer-photo{
   position:absolute;
   top:4px; right:4px;
@@ -1879,7 +1910,7 @@ window.addEventListener('orientationchange', function() {
     <h3 style="margin-top:0;">🛍️ Mes articles — <span id="boutiquierNomAffiche"></span></h3>
     <div style="font-size:12px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px;">
       📞 <strong id="boutiquierTelMaskee"></strong> — Le <strong>numéro de la boutique est verrouillé</strong> 🔒 (il ne peut pas être modifié).<br>
-      Vous pouvez <strong>renommer</strong> vos articles et modifier leur <strong>prix</strong>. Les changements sont visibles immédiatement pour les clients.
+      Vous pouvez <strong>renommer</strong> vos articles, modifier leur <strong>prix</strong> et les <strong>masquer</strong>. Cliquez sur la photo d'un article pour la voir en grand. Les changements sont visibles immédiatement pour les clients.
     </div>
     <div id="listeArticlesBoutiquier">
       <p style="color:#666;text-align:center;">⏳ Chargement…</p>
@@ -8357,14 +8388,15 @@ function dessinerArticlesBoutiquier(liste){
   }
   conteneur.innerHTML = liste.map((p) => `
     <div class="ligne-article-boutiquier" data-id="${Number(p.id)}" style="display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:10px;">
-      <img src="${echapperHtml(urlImageOptimisee(String(p.image_url || ""), 160))}" data-origine="${echapperHtml(urlImageSecurisee(String(p.image_url || "")))}" alt="" loading="lazy" decoding="async" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0;background:#f1f5f9;" onerror="this.style.visibility='hidden'">
+      <img class="apercuArticleBoutiquier" src="${echapperHtml(urlImageOptimisee(String(p.image_url || ""), 160))}" data-origine="${echapperHtml(urlImageSecurisee(String(p.image_url || "")))}" alt="Photo de l'article" title="Cliquez pour voir la photo en grand" loading="lazy" decoding="async" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0;background:#f1f5f9;" onerror="this.style.visibility='hidden'">
       <div style="flex:1;min-width:0;">
         <input type="text" class="champ champNomArticleBoutiquier" value="${echapperHtml(String(p.nom || ""))}" maxlength="160" style="width:100%;margin-bottom:6px;" placeholder="Nom de l'article">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <input type="number" min="1000" step="1" class="champ champPrixArticleBoutiquier" value="${Number(p.prix) || ""}" style="width:130px;" placeholder="Prix">
           <span style="font-size:12px;color:#64748b;">FCFA</span>
-          ${p.masque ? `<span style="font-size:11px;color:#b45309;">⏸️ En attente de validation (non visible au public)</span>` : ""}
+          <span id="etatMasqueArticleBoutiquier_${Number(p.id)}" style="font-size:11px;color:${p.masque ? "#b45309" : "#15803d"};">${p.masque ? "🙈 Masqué (invisible aux clients)" : "✅ Visible"}</span>
           <button type="button" onclick="enregistrerArticleBoutiquier(${Number(p.id)})" style="background:#ea580c;color:#ffffff;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:12px;cursor:pointer;">💾 Enregistrer</button>
+          <button type="button" data-masquer="${p.masque ? "0" : "1"}" onclick="basculerMasqueArticleBoutiquier(${Number(p.id)}, this)" style="background:#475569;color:#ffffff;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:12px;cursor:pointer;">${p.masque ? "👁 Afficher" : "🙈 Masquer"}</button>
         </div>
         <p id="statutArticleBoutiquier_${Number(p.id)}" style="font-size:11px;margin:6px 0 0;"></p>
       </div>
@@ -8394,6 +8426,58 @@ async function enregistrerArticleBoutiquier(id){
     afficher("❌ " + (e?.message || "Enregistrement impossible."), "#dc2626");
   }
 }
+
+async function basculerMasqueArticleBoutiquier(id, bouton){
+  const session = sessionBoutiquier();
+  if(!session){ fermerPanneauBoutiquier(); ouvrirAccesBoutiquier(); return; }
+  const doitMasquer = bouton?.getAttribute("data-masquer") === "1";
+  const statutLigne = document.getElementById(`statutArticleBoutiquier_${id}`);
+  const afficher = (message, couleur) => { if(statutLigne){ statutLigne.style.color = couleur || "#475569"; statutLigne.textContent = message; } };
+  if(doitMasquer && !confirm("Masquer cet article ? Il ne sera plus visible par les clients jusqu'à ce que vous le remettiez en vente.")) return;
+  if(bouton) bouton.disabled = true;
+  afficher("⏳ Mise à jour…", "#475569");
+  try{
+    await appelAccesBoutiquier({ action: "modifier-produit", nom_boutique: session.nom_affiche, telephone: session.telephone, id, masque: doitMasquer });
+    afficher(doitMasquer ? "✅ Article masqué — invisible pour les clients." : "✅ Article visible à nouveau par les clients.", "#ea580c");
+    if(bouton){
+      bouton.setAttribute("data-masquer", doitMasquer ? "0" : "1");
+      bouton.textContent = doitMasquer ? "👁 Afficher" : "🙈 Masquer";
+    }
+    const etiquette = document.getElementById(`etatMasqueArticleBoutiquier_${id}`);
+    if(etiquette){
+      etiquette.textContent = doitMasquer ? "🙈 Masqué (invisible aux clients)" : "✅ Visible";
+      etiquette.style.color = doitMasquer ? "#b45309" : "#15803d";
+    }
+    try{ chargerProduits(); }catch(e){}
+  }catch(e){
+    afficher("❌ " + (e?.message || "Modification impossible."), "#dc2626");
+  }finally{
+    if(bouton) bouton.disabled = false;
+  }
+}
+
+/* Zoom plein écran au clic sur la photo d'un article (mode boutiquier) */
+function fermerApercuPhotoBoutiquier(){
+  const vue = document.getElementById("apercuPhotoBoutiquier");
+  if(vue) vue.remove();
+}
+
+function agrandirApercuPhotoBoutiquier(url){
+  if(!url) return;
+  fermerApercuPhotoBoutiquier();
+  const vue = document.createElement("div");
+  vue.id = "apercuPhotoBoutiquier";
+  vue.className = "vue-pleine-ecran-photo";
+  vue.innerHTML = `<button type="button" class="fermer-visionneuse" aria-label="Fermer">✕</button><img src="" alt="Photo de l'article en grand">`;
+  vue.querySelector("img").src = url;
+  vue.addEventListener("click", fermerApercuPhotoBoutiquier);
+  document.body.appendChild(vue);
+}
+
+document.addEventListener("click", (event) => {
+  const img = event.target?.closest?.("img.apercuArticleBoutiquier");
+  if(img) agrandirApercuPhotoBoutiquier(img.getAttribute("data-origine") || img.src);
+});
 
 function deconnexionBoutiquier(){
   effacerSessionBoutiquier();

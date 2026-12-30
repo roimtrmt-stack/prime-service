@@ -1494,6 +1494,11 @@ Deno.serve(async (req: Request) => {
         // Stock remis au-dessus de zéro : il redevient visible.
         changements.masque = nouveauStock === 0;
       }
+      // Masquer / afficher un article depuis le mode boutiquier.
+      // Le choix explicite du boutiquier passe après la règle du stock.
+      if (typeof body.masque === "boolean") {
+        changements.masque = body.masque;
+      }
       if (Object.keys(changements).length === 0) {
         return jsonResponse(req, { error: "Rien à enregistrer — saisissez un nouveau nom ou un nouveau prix" }, 400);
       }

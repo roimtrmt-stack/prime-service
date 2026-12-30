@@ -1379,6 +1379,37 @@ function optionsSousCategoriesHTML(catId, selectedSousCatId){
   ).join("");
 }
 
+/* Prix : sépare les milliers par une espace à l'écran (10 000, 300 000).
+   La valeur envoyée reste un nombre : les espaces sont retirées. */
+function formaterNombreEspaces(valeur){
+  const chiffres = String(valeur == null ? "" : valeur).replace(/[^0-9]/g, "");
+  if(!chiffres) return "";
+  return chiffres.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+function nombreDepuisSaisiePrix(valeur){
+  const chiffres = String(valeur == null ? "" : valeur).replace(/[^0-9]/g, "");
+  return chiffres ? Number(chiffres) : 0;
+}
+
+function formaterSaisiePrix(champ){
+  if(!champ) return;
+  const brut = String(champ.value || "");
+  const position = typeof champ.selectionStart === "number" ? champ.selectionStart : brut.length;
+  const chiffresAvant = brut.slice(0, position).replace(/[^0-9]/g, "").length;
+  const formate = formaterNombreEspaces(brut);
+  if(champ.value !== formate) champ.value = formate;
+  if(document.activeElement === champ){
+    let place = 0;
+    let vus = 0;
+    while(place < formate.length && vus < chiffresAvant){
+      if(/[0-9]/.test(formate[place])) vus++;
+      place++;
+    }
+    try{ champ.setSelectionRange(place, place); }catch(e){}
+  }
+}
+
 function sauvegarderChampsArticles(){
   // Les cartes sont reconstruites pour permettre plusieurs photos : on conserve
   // d’abord les saisies déjà présentes dans le DOM avant ce nouveau rendu.
@@ -1403,7 +1434,7 @@ function restaurerChampsArticles(){
     if(champNom) champNom.value = photo.nomArticle || "";
     if(champCat && photo.categorie_id) champCat.value = photo.categorie_id;
     if(champSousCat && photo.sous_categorie_id) champSousCat.value = photo.sous_categorie_id;
-    if(champPrix) champPrix.value = photo.prixSaisi || "";
+    if(champPrix) champPrix.value = formaterNombreEspaces(photo.prixSaisi || "");
   });
 }
 
@@ -1428,7 +1459,8 @@ function redessinerPhotos(){
       <label class="label" style="margin-top:8px;">Nom de l'article ${index + 1} (facultatif)</label>
       <input type="text" class="champ nom-photo" data-photo-id="${p.id}" placeholder="Ex : Chemise manche longue, Robe bazin...">
 
-      <label class="label" style="margin-top:8px;">Prix (FCFA) — minimum 1000 FCFA</label>          <input type="number" class="champ prix-photo" data-photo-id="${p.id}" placeholder="Ex : 5000" min="1000" max="50000000" step="1" required>
+      <label class="label" style="margin-top:8px;">Prix (FCFA) — minimum 1000 FCFA</label>
+      <input type="text" class="champ prix-photo" data-photo-id="${p.id}" placeholder="Ex : 10 000" inputmode="numeric" autocomplete="off" maxlength="11" pattern="[0-9 ]+" oninput="formaterSaisiePrix(this)" required>
     </div>
   `).join("");
 
@@ -1978,7 +2010,7 @@ async function envoyerSoumission(event){
     const champNom = document.querySelector(`.nom-photo[data-photo-id="${photo.id}"]`);
     const champPrix = document.querySelector(`.prix-photo[data-photo-id="${photo.id}"]`);
     
-    const prixArticle = Number(champPrix.value);
+    const prixArticle = nombreDepuisSaisiePrix(champPrix.value);
     if(!champPrix.value || prixArticle < 1000) { statut.textContent = `⚠️ Prix minimum 1000 FCFA pour l'article #${photo.id}.`; return false; }
     if(prixArticle > PRIX_MAX_ARTICLES) { statut.textContent = `⚠️ Prix trop grand pour l'article #${photo.id} : entrez un prix réaliste jusqu'à ${PRIX_MAX_ARTICLES.toLocaleString("fr-FR")} FCFA.`; return false; }
   }
@@ -2011,7 +2043,7 @@ async function envoyerSoumission(event){
           photo: photo,
           nomArticle: champNom.value.trim(),
           nomFichier: photo.nomFichier || "",
-          prixSaisi: Number(champPrix.value),
+          prixSaisi: nombreDepuisSaisiePrix(champPrix.value),
           categorie_id: catChoisie,
           sous_categorie_id: sousCatChoisie,
         };
@@ -2121,7 +2153,7 @@ async function envoyerSoumission(event){
           const champNom = document.querySelector(`.nom-photo[data-photo-id="${photo.id}"]`);
           const champPrix = document.querySelector(`.prix-photo[data-photo-id="${photo.id}"]`);
           const nomArticle = champNom ? champNom.value.trim() : "Article";
-          const prixSaisi = Number(champPrix?.value) || 0;
+          const prixSaisi = nombreDepuisSaisiePrix(champPrix?.value);
           const commissionArticle = calculerCommissionPrimeService(prixSaisi);
 
           discordTexte += `\n▪️ **${resultat.nom || nomArticle}** — ${prixSaisi.toLocaleString("fr-FR")} FCFA — ${actionLabel} (commission ${commissionArticle.toLocaleString("fr-FR")} FCFA)`;
