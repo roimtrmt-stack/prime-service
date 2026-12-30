@@ -2369,7 +2369,7 @@ window.addEventListener('orientationchange', function() {
       <input type="number" id="prixArticleAdmin" class="champ" placeholder="Ex : 65000" min="1000" max="50000000" step="1" oninput="actualiserPrixFinalAdmin()" required>
       <p id="prixFinalApercuAdmin" style="margin:-8px 0 12px;color:#9a3412;font-weight:700;">Prix affiché au client : — FCFA</p>
 
-      <label class="label">Commission Prime Service — calculée automatiquement selon le prix (7 %, arrondie au multiple de 100, minimum 100 FCFA). Visible uniquement par vous et le boutiquier : jamais ajoutée au prix ni montrée au client.</label>
+      <label class="label">Commission Prime Service — calculée automatiquement selon le prix (5 %, arrondie au multiple de 100, minimum 100 FCFA). Visible uniquement par vous et le boutiquier : jamais ajoutée au prix ni montrée au client.</label>
       <input type="number" id="commissionArticleAdmin" class="champ" min="100" readonly required>
 
       <input type="hidden" id="stockArticleAdmin" value="999">
@@ -2435,12 +2435,12 @@ const CONFIG = {
   SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtmeGFscHZidGJ2a25jenRqd3pjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxNTE2MDgsImV4cCI6MjA5OTcyNzYwOH0.bO1aExLXi1XTCNPMe98h0BFZrOHSM_bII_4WFX5ZPpg",
   NUMERO_PAIEMENT: "94134408",
   EMAIL_ADMIN_AUTORISE: "roimtrmt@gmail.com",
-  // 🧾 Commission par paliers : 7 % du prix de base, arrondie au multiple de
+  // 🧾 Commission par paliers : 5 % du prix de base, arrondie au multiple de
   // 100 supérieur, jamais en dessous de 100 FCFA (le minimum du service).
-  // Exemples : base 1000 → 100 │ base 2000 → 200 │ base 5000 → 400 │ base 10000 → 700.
-  // Jamais de montants du type 314/456/324 : uniquement 100, 200, 400, 700…
+  // Exemples : base 1000 → 100 │ base 2000 → 100 │ base 5000 → 300 │ base 10000 → 500.
+  // Jamais de montants du type 314/456/324 : uniquement 100, 300, 500…
   COMMISSION_MIN_FCFA: 100,
-  TAUX_COMMISSION_PCT: 7,
+  TAUX_COMMISSION_PCT: 5,
 };
 
 /* Plafond réaliste d'un article : au-delà, c'est une faute de frappe ou un
@@ -2471,7 +2471,7 @@ function calculerCommissionPrimeService(prixBase){
   const base = Math.max(0, Math.round(Number(prixBase) || 0));
   if(base <= 0) return 0;
   if(base < CONFIG.COMMISSION_MIN_FCFA) return CONFIG.COMMISSION_MIN_FCFA;
-  // 7 % de la base, arrondis au multiple de 100 supérieur (base × 7 / 10000 paliers).
+  // 5 % de la base, arrondis au multiple de 100 supérieur (base × 5 / 10000 paliers).
   const multipleDe100 = Math.ceil((base * CONFIG.TAUX_COMMISSION_PCT) / 10000) * 100;
   // Jamais plus que le prix de base, jamais en dessous du minimum du service.
   return Math.round(Math.min(Math.max(CONFIG.COMMISSION_MIN_FCFA, multipleDe100), base) / 100) * 100;
