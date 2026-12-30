@@ -2154,15 +2154,6 @@ window.addEventListener('orientationchange', function() {
           </span>
           <span class="fleche-ronde" aria-hidden="true">›</span>
         </button>
-        <button class="item-menu-admin notif" onclick="ouvrirBlocNotifications()" style="position:relative;">
-          <span class="icone-item" aria-hidden="true">🔔</span>
-          <span class="texte-item">
-            <span class="titre-item">Notifications &amp; messages</span>
-            <span class="sous-item">Prévenir les clients et les boutiquiers</span>
-          </span>
-          <span id="pastilleNouvellesCommandes" style="display:none;position:absolute;top:12px;right:62px;background:#ea580c;color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;align-items:center;justify-content:center;padding:0 6px;">0</span>
-          <span class="fleche-ronde" aria-hidden="true">›</span>
-        </button>
         <button class="item-menu-admin historique" onclick="ouvrirHistoriqueAchats()">
           <span class="icone-item" aria-hidden="true">🧾</span>
           <span class="texte-item">
@@ -2171,33 +2162,16 @@ window.addEventListener('orientationchange', function() {
           </span>
           <span class="fleche-ronde" aria-hidden="true">›</span>
         </button>
-        <button type="button" class="carte-commission-semaine" onclick="ouvrirCommissionsSemaine()">
+        <button type="button" class="carte-commission-semaine" onclick="ouvrirCommissionsSemaine()" style="position:relative;">
           <span class="badge-commission" aria-hidden="true">💰</span>
           <span class="texte-commission">
-            <span class="titre-commission">Commissions de la semaine</span>
+            <span class="titre-commission">Commissions &amp; notifications</span>
             <span class="sous-commission">Ce que chaque boutique doit verser</span>
             <span class="puce-samedi">Collecte du samedi</span>
           </span>
+          <span id="pastilleNouvellesCommandes" style="display:none;position:absolute;top:12px;right:62px;background:#ea580c;color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;align-items:center;justify-content:center;padding:0 6px;">0</span>
           <span class="fleche-ronde" aria-hidden="true">›</span>
         </button>
-      </div>
-
-      <!-- ========== BLOC UNIQUE DES NOTIFICATIONS & MESSAGES ========== -->
-      <div id="blocNotifications" class="panneau-admin" style="display:none;">
-        <h3 class="titre-panneau">🔔 Notifications &amp; messages</h3>
-        <p class="sous-titre-panneau">Tous les envois de messages sont regroupés ici.</p>
-
-        <button class="item-menu-admin" onclick="ouvrirEnvoiNotification()">
-          <span class="icone-item">📣</span> Envoyer une notification (clients &amp; boutiquiers) <span class="fleche">›</span>
-        </button>
-        <button class="item-menu-admin" onclick="ouvrirNotifCommissionSamedi()">
-          <span class="icone-item">💰</span> Prise de commission samedi (boutiquiers uniquement) <span class="fleche">›</span>
-        </button>
-        <button class="item-menu-admin" onclick="ouvrirDiagnosticNotifications()">
-          <span class="icone-item">🩺</span> Diagnostic des notifications par boutique <span class="fleche">›</span>
-        </button>
-
-        <button type="button" class="btn-retour-lien" onclick="fermerBlocNotifications()">Fermer</button>
       </div>
 
       <!-- ========== DIAGNOSTIC DES NOTIFICATIONS PAR BOUTIQUE ========== -->
@@ -2265,27 +2239,6 @@ window.addEventListener('orientationchange', function() {
       <button type="button" class="btn-retour-lien" onclick="retourAdminPrecedent()">Retour</button>
     </div>
 
-    <!-- ========== COMMISSIONS & RAPPELS BOUTIQUIERS (automatiques) ========== -->
-    <div id="notifCommissionSamedi" class="panneau-admin" style="display:none;">
-      <h3 class="titre-panneau">💰 Commissions & rappels boutiquiers</h3>
-      <p class="sous-titre-panneau">
-        La commission due de chaque boutique est calculée automatiquement à partir des commandes,
-        moins ce que vous avez déjà marqué comme réclamé. Un clic envoie le rappel directement
-        au boutiquier concerné — plus besoin de tout chercher à la main.
-      </p>
-
-            <label class="label" style="font-weight:700;">🔍 Rechercher une boutique par son nom</label>
-      <input type="text" id="rechercheCommissionBoutique" class="champ" placeholder="Ex : Boutique test" oninput="filtrerCommissionsBoutiquiers()">
-      <p id="compteurRechercheCommission" class="sous-titre-panneau" style="min-height:14px;"></p>
-
-      <div id="listeCommissionsBoutiquiers" style="margin:14px 0;">
-        <p style="color:#666;text-align:center;">⏳ Calcul des commissions dues...</p>
-      </div>
-      <p id="statutRappelCommission" class="statut-envoi"></p>
-
-      <button type="button" class="btn-retour-lien" onclick="retourAdminPrecedent()">Retour</button>
-    </div>
-
     <!-- ========== COMMISSIONS DE LA SEMAINE (récapitulatif + croissance) ========== -->
     <div id="commissionsSemaine" class="panneau-admin" style="display:none;">
       <h3 class="titre-panneau">💰 Commissions de la semaine</h3>
@@ -2323,6 +2276,15 @@ window.addEventListener('orientationchange', function() {
         <p style="color:#666;text-align:center;">⏳ Chargement de la courbe...</p>
       </div>
       <p id="resumeCroissance" class="sous-titre-panneau" style="min-height:14px;"></p>
+
+      <h3 class="titre-panneau" style="margin-top:26px;">🔔 Notifications &amp; messages</h3>
+      <p class="sous-titre-panneau">Prévenir les clients et les boutiquiers, ou vérifier les appareils abonnés.</p>
+      <button class="item-menu-admin" onclick="ouvrirEnvoiNotification()">
+        <span class="icone-item">📣</span> Envoyer une notification (clients &amp; boutiquiers) <span class="fleche">›</span>
+      </button>
+      <button class="item-menu-admin" onclick="ouvrirDiagnosticNotifications()">
+        <span class="icone-item">🩺</span> Diagnostic des notifications par boutique <span class="fleche">›</span>
+      </button>
 
       <button type="button" class="btn-retour-lien" onclick="retourAdminPrecedent()">Retour</button>
     </div>
@@ -5001,7 +4963,7 @@ function majBandeauAdmin(){
 }
 
 /* PASTILLE : nombre de commandes nouvelles depuis la dernière lecture des
-   notifications, affiché sur le menu « Notifications & messages » de
+   notifications, affiché sur le menu « Commissions & notifications » de
    l'espace vendeur. Une lecture de la section remet la pastille à zéro. */
 function marquerCommandesLues(){
   try{ localStorage.setItem("ps_admin_commandes_lues_le", new Date().toISOString()); }catch(e){}
@@ -6218,11 +6180,10 @@ let articlesSelectionnesNotif = [];
    ===================================================================== */
 const PANNEAUX_ADMIN = [
   "admin-accueil",
-  "blocNotifications",
   "gestionArticles",
   "gestionBlocages",
-  "notifCommissionSamedi",
   "commissionsSemaine",
+  "diagnosticNotifications",
   "gestionCategories",
   "envoiNotification",
   "historiqueAchats",
@@ -6245,7 +6206,7 @@ function afficherPanneauAdmin(idCible, pousserHistorique = true){
   const panneau = document.getElementById(idCible);
   if(!panneau) return;
   panneau.style.display = "block";
-  // Certains panneaux sont des ENFANTS d'autres panneaux (ex : blocNotifications
+  // Certains panneaux sont des ENFANTS d'autres panneaux (ex : diagnosticNotifications
   // est dans admin-accueil). On re-rend visibles les ancêtres masqués, sinon
   // le panneau reste invisible malgré display:block.
   let parent = panneau.parentElement;
@@ -6314,10 +6275,6 @@ function fermerEnvoiNotification(){
   retourAdminPrecedent();
 }
 
-function ouvrirBlocNotifications(){
-  afficherPanneauAdmin("blocNotifications");
-  marquerCommandesLues();
-}
 /* =====================================================================
    DIAGNOSTIC DES NOTIFICATIONS PAR BOUTIQUE
    Les appareils abonnés ne sont pas lisibles avec la clé publique : tout
@@ -6437,18 +6394,6 @@ async function copierLienActivation(lien, bouton){
   }
 }
 
-function fermerBlocNotifications(){
-  retourAdminPrecedent();
-}
-
-function ouvrirNotifCommissionSamedi(){
-  afficherPanneauAdmin("notifCommissionSamedi");
-  dessinerCommissionsBoutiquiers();
-}
-function fermerNotifCommissionSamedi(){
-  retourAdminPrecedent();
-}
-
 
 /* =====================================================================
    COMMISSIONS DE LA SEMAINE — récapitulatif par boutique
@@ -6509,6 +6454,7 @@ function semaineCommissionCourante(){
 function ouvrirCommissionsSemaine(){
   debutSemaineCommissionAffichee = semaineCommissionCourante();
   afficherPanneauAdmin("commissionsSemaine");
+  marquerCommandesLues();
   dessinerCommissionsSemaine();
 }
 
@@ -6892,7 +6838,6 @@ async function dessinerCommissionsSemaine(){
       }).join("") +
         `<div class="actions-commission-semaine">
           ${estSemaineCourante && restantes.length > 0 ? `<button type="button" class="btn-prevenir-tous" onclick="envoyerRappelsCommissionsSemaine()">🔔 Envoyer les rappels (${restantes.length})</button>` : ""}
-          <button type="button" class="btn-lien-commission" onclick="ouvrirEnvoiNotification()">📣 Envoyer une notification à tous</button>
         </div>`;
     }
 
@@ -7191,114 +7136,7 @@ function dessinerCroissanceSite(commandes){
   }
 }
 
-/* =====================================================================
-   RAPPELS DE COMMISSION AUTOMATIQUES PAR BOUTIQUE
-   Commission due = total des commissions des commandes de cette boutique
-   (champ « commission » de chaque article × quantité) moins ce que l'admin
-   a déjà marqué comme réclamé (table commissions_reclamees).
-   ===================================================================== */
-async function dessinerCommissionsBoutiquiers(){
-  const conteneur = document.getElementById("listeCommissionsBoutiquiers");
-  if(!conteneur) return;
-  conteneur.innerHTML = `<p style="color:#666;text-align:center;">⏳ Calcul des commissions dues...</p>`;
-
-  try{
-    const [ lecturesCommandes, lecturesReclamations ] = await Promise.all([
-      supabaseClient.from("commandes").select("created_at, articles").order("created_at", { ascending: false }).limit(500),
-      supabaseClient.from("commissions_reclamees").select("nom_boutique, total_reclame, reclame_le").limit(200),
-    ]);
-    if(lecturesCommandes.error) throw lecturesCommandes.error;
-    if(lecturesReclamations.error) throw lecturesReclamations.error;
-
-    const dues = new Map(); // cle canonique -> { affiche, telephone, doit (FCFA) }
-    (lecturesCommandes.data || []).forEach(cmd => {
-      const articles = Array.isArray(cmd.articles) ? cmd.articles : [];
-      articles.forEach(a => {
-        const nomBoutique = String(a?.nom_boutique || "").trim();
-        if(!nomBoutique) return;
-        const quantite = Math.max(1, Math.min(99, Number(a?.quantite) || 1));
-        const commission = Math.max(0, Math.round(Number(a?.commission) || 0));
-        if(commission <= 0) return;
-        const cle = cleBoutiqueCanonique(nomBoutique);
-        const ligne = dues.get(cle) || { affiche: nomBoutique, telephone: String(a?.telephone_boutique || a?.telephone || "").trim(), doit: 0 };
-        ligne.doit += commission * quantite;
-        if(!ligne.telephone && (a?.telephone_boutique || a?.telephone)) ligne.telephone = String(a?.telephone_boutique || a?.telephone).trim();
-        dues.set(cle, ligne);
-      });
-    });
-
-    (lecturesReclamations.data || []).forEach(recl => {
-      const cle = cleBoutiqueCanonique(recl.nom_boutique);
-      const ligne = dues.get(cle);
-      if(ligne) ligne.doit -= Math.max(0, Math.round(Number(recl.total_reclame) || 0));
-    });
-
-    if(dues.size === 0){
-      conteneur.innerHTML = `<p style="color:#666;text-align:center;padding:20px 0;">Aucune commande avec commission enregistrée pour le moment.</p>`;
-      return;
-    }
-
-    const lignes = Array.from(dues.entries()).sort((a, b) => b[1].doit - a[1].doit);
-    const nbARappeler = lignes.filter(([, l]) => l.doit > 0).length;
-
-    conteneur.innerHTML = `
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        ${lignes.map(([cle, ligne]) => {
-          const doit = Math.max(0, ligne.doit);
-          const cleJs = echapperPourOnclick(cle);
-          const afficheJs = echapperPourOnclick(ligne.affiche);
-          const telJs = echapperPourOnclick(ligne.telephone);
-          const couleur = doit > 0 ? "#b91c1c" : "#9a3412";
-          return `
-          <div data-nom="${echapperHtml(ligne.affiche)}" style="border:1px solid var(--gris-bordure);border-radius:12px;padding:10px 12px;background:#fff;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div style="flex:1;min-width:0;">
-              <div style="font-weight:600;font-size:14px;color:#1e293b;">🏪 ${echapperHtml(ligne.affiche)}</div>
-              <div style="font-size:12px;color:#64748b;">${ligne.telephone ? `📞 ${echapperHtml(ligne.telephone)} · ` : ""}Commission à l'instant : <strong style="color:${couleur};">${doit.toLocaleString("fr-FR")} FCFA</strong></div>
-            </div>
-            ${doit > 0 ? `
-              <button type="button" onclick="envoyerRappelCommissionBoutiquier(${cleJs}, ${afficheJs}, ${String(doit)}, ${telJs})" style="padding:8px 12px;border-radius:8px;border:1px solid #b45309;background:#f59e0b;color:#111827;font-size:12px;font-weight:700;cursor:pointer;">💸 Envoyer le rappel</button>
-              <button type="button" onclick="marquerCommissionReclamee(${cleJs}, ${afficheJs}, ${String(doit)})" style="padding:8px 12px;border-radius:8px;border:1px solid var(--gris-bordure);background:#f1f5f9;color:#111827;font-size:12px;font-weight:600;cursor:pointer;">✅ Marquer réclamée</button>`
-            : `<span style="font-size:12px;color:#9a3412;font-weight:700;">✅ À jour</span>`}
-          </div>`;
-        }).join("")}
-      </div>
-      ${nbARappeler > 1 ? `
-      <button type="button" class="btn-principal" style="margin-top:12px;" onclick="envoyerTousLesRappelsCommission()">💸 Envoyer tous les rappels (${nbARappeler})</button>` : ""}
-    `;
-    filtrerCommissionsBoutiquiers();
-  } catch(e){
-    console.error("Erreur commissions ", e);
-    conteneur.innerHTML = `<p style="color:#dc2626;text-align:center;">⚠️ ${echapperHtml(e?.message || "Impossible de calculer les commissions.")}</p>`;
-  }
-}
-
-function filtrerCommissionsBoutiquiers(){
-  const champ = document.getElementById("rechercheCommissionBoutique");
-  const conteneur = document.getElementById("listeCommissionsBoutiquiers");
-  if(!champ || !conteneur) return;
-  const normaliser = (texte) => String(texte || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
-  const terme = normaliser(champ.value);
-  let visibles = 0;
-  conteneur.querySelectorAll("[data-nom]").forEach(ligne => {
-    const visible = !terme || normaliser(ligne.getAttribute("data-nom")).includes(terme);
-    ligne.style.display = visible ? "" : "none";
-    if(visible) visibles++;
-  });
-  const info = document.getElementById("compteurRechercheCommission");
-  if(info) info.textContent = terme ? (visibles > 0 ? visibles + " boutique" + (visibles > 1 ? "s" : "") + " trouvée" + (visibles > 1 ? "s" : "") + " avec ce nom." : "Aucune boutique trouvée avec ce nom.") : "";
-}
-
-function messageRappelCommission(affiche, montantDue){
-  return `Bonjour ${affiche},\n\n` +
-    `Votre commission Prime Service est actuellement de ${Number(montantDue).toLocaleString("fr-FR")} FCFA.\n\n` +
-    `Merci de préparer cette commission. Le paiement se fait par Orange Money au ${CONFIG.NUMERO_PAIEMENT}.\n\n` +
-    `Merci de votre collaboration.`;
-}
-
-/* Envoi d'un rappel de commission : code unique partagé par le panneau
-   « Commissions & rappels » et « Commissions de la semaine ».
-   Les deux panneaux ne diffèrent que par le texte du message et par
-   l'endroit où le résultat est affiché. */
+/* Envoi d'un rappel de commission depuis « Commissions de la semaine ». */
 async function posterRappelCommission(message, telephone){
   const tokenAdmin = await obtenirTokenAdmin();
   const reponse = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/avertir-commission-samedi`, {
@@ -7315,69 +7153,6 @@ async function posterRappelCommission(message, telephone){
   const resultat = await reponse.json().catch(() => ({}));
   if(!reponse.ok) throw new Error(resultat.error || `Échec de l'envoi (HTTP ${reponse.status})`);
   return resultat;
-}
-
-async function envoyerRappelCommissionBoutiquier(cle, affiche, montantDue, telephone){
-  const statut = document.getElementById("statutRappelCommission");
-  if(statut){ statut.style.color = "#666"; statut.textContent = `⏳ Envoi du rappel à ${affiche}...`; }
-  try{
-    const resultat = await posterRappelCommission(messageRappelCommission(affiche, montantDue), telephone);
-    const envoyes = typeof resultat.envoyes === "number" ? resultat.envoyes : 0;
-    if(statut){ statut.style.color = "#ea580c"; statut.textContent = envoyes > 0
-      ? `✅ Rappel envoyé à ${affiche} (notification reçue par son navigateur).`
-      : `⚠️ Notification NON délivrée à ${affiche}${resultat.echecs_detail && resultat.echecs_detail.length ? ` — ${resultat.echecs_detail.map(d => d.raison ? echapperHtml(String(d.raison)).slice(0, 120) : (d.statut ? "HTTP " + d.statut : "erreur inconnue")).join(" / ")}` : " — aucun navigateur connecté au numéro en base. Le boutiquier doit ouvrir le SMS lié à une commande et cliquer « Activer les relances du site »."}`; }
-  } catch(e){
-    console.error("Rappel commission impossible ", e);
-    if(statut){ statut.style.color = "#dc2626"; statut.textContent = "❌ " + (e?.message || "Envoi impossible. Réessayez."); }
-  }
-}
-
-async function marquerCommissionReclamee(cle, affiche, montantReclame){
-  if(!supabaseClient){ alert("Connexion Supabase indisponible."); return; }
-  if(!confirm(`Marquer ${Number(montantReclame).toLocaleString("fr-FR")} FCFA comme réclamés auprès de « ${affiche} » ?\n\nLa commission due affichée sera diminuée d'autant.`)) return;
-  try{
-    const { data: existant } = await supabaseClient
-      .from("commissions_reclamees")
-      .select("nom_boutique, total_reclame")
-      .eq("nom_boutique", cle)
-      .maybeSingle();
-    const totalActuel = Math.max(0, Math.round(Number(existant?.total_reclame) || 0));
-    const { error } = await supabaseClient
-      .from("commissions_reclamees")
-      .upsert({
-        nom_boutique: cle,
-        total_reclame: totalActuel + Math.round(Number(montantReclame) || 0),
-        reclame_le: new Date().toISOString(),
-      }, { onConflict: "nom_boutique" });
-    if(error) throw error;
-    const statut = document.getElementById("statutRappelCommission");
-    if(statut){ statut.style.color = "#ea580c"; statut.textContent = `✅ Commission de ${affiche} marquée comme réclamée (${Number(montantReclame).toLocaleString("fr-FR")} FCFA).`; }
-    await dessinerCommissionsBoutiquiers();
-  } catch(e){
-    console.error("Marquage commission impossible ", e);
-    alert("Impossible d'enregistrer le marquage : " + (e?.message || e));
-  }
-}
-
-async function envoyerTousLesRappelsCommission(){
-  const statut = document.getElementById("statutRappelCommission");
-  try{
-    const boutons = Array.from(document.querySelectorAll("#listeCommissionsBoutiquiers button"));
-    const cibles = boutons.filter(b => String(b.textContent || "").includes("Envoyer le rappel"));
-    if(cibles.length === 0){
-      if(statut){ statut.style.color = "#666"; statut.textContent = "Aucun rappel à envoyer pour le moment."; }
-      return;
-    }
-    for(const bouton of cibles){
-      bouton.disabled = true;
-      bouton.click();
-      await new Promise((resoudre) => setTimeout(resoudre, 250));
-    }
-    if(statut){ statut.style.color = "#ea580c"; statut.textContent = `✅ ${cibles.length} rappel(s) envoyé(s).`; }
-  } catch(e){
-    console.error("Envoi groupé impossible ", e);
-    if(statut){ statut.style.color = "#dc2626"; statut.textContent = "❌ Envoi groupé impossible. Réessayez."; }
-  }
 }
 
 function ouvrirChoixArticlesNotif(){
