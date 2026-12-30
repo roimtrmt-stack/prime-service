@@ -2315,6 +2315,12 @@ window.addEventListener('orientationchange', function() {
       <textarea id="messageNotification" class="champ" rows="3" maxlength="160">Prime Service vient de publier de nouveaux articles ! Venez jeter un coup d'œil 👀</textarea>
       <p class="sous-titre-panneau">Le push général existant reste actif ; après configuration Orange, un SMS court peut aussi partir aux boutiques enregistrées.</p>
 
+      <label style="display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13.5px;font-weight:700;color:#334155;cursor:pointer;">
+        <input type="checkbox" id="notifOuvrirNouveautes" checked style="width:18px;height:18px;flex:0 0 18px;accent-color:#ea580c;">
+        Ouvrir la page « Nouveautés » quand on clique sur la notification
+      </label>
+      <p class="sous-titre-panneau">Pour annoncer une mise à jour : écrivez un message court et laissez cette case cochée. Le client voit alors la page Nouveautés (nouveautes.html).</p>
+
       <button id="btnEnvoyerNotification" class="btn-principal" style="margin-top:14px;" onclick="envoyerNotification()">📣 Envoyer la notification</button>
       <p id="statutEnvoiNotif" class="statut-envoi"></p>
       <button type="button" class="btn-retour-lien" onclick="fermerEnvoiNotification()">Fermer</button>
@@ -7242,13 +7248,19 @@ async function envoyerNotification(){
     return;
   }
 
-  // Le premier article choisi détermine la photo affichée dans la notification
-  // et la page (sous-catégorie exacte) ouverte quand on clique dessus.
+  // Le premier article choisi détermine la photo affichée dans la notification.
+  // Si la case « Ouvrir la page Nouveautés » est cochée, le clic ouvre
+  // nouveautes.html ; sinon, il ouvre la page de l'article (sous-catégorie
+  // exacte) ou l'accueil quand aucun article n'est choisi.
   const premierArticle = articlesSelectionnesNotif[0] || null;
+  const caseNouveautes = document.getElementById("notifOuvrirNouveautes");
+  const ouvrirNouveautes = caseNouveautes ? caseNouveautes.checked : false;
   const imageNotif = premierArticle ? (urlImageSecurisee(premierArticle.image_url) || NOTIFICATION_LOGO_URL) : NOTIFICATION_LOGO_URL;
-  const urlNotif = premierArticle
-    ? `${window.location.origin}${window.location.pathname}?cat=${encodeURIComponent(premierArticle.categorie_id)}&souscat=${encodeURIComponent(premierArticle.sous_categorie_id)}`
-    : window.location.origin + window.location.pathname;
+  const urlNotif = ouvrirNouveautes
+    ? new URL("nouveautes.html", window.location.href).href
+    : premierArticle
+      ? `${window.location.origin}${window.location.pathname}?cat=${encodeURIComponent(premierArticle.categorie_id)}&souscat=${encodeURIComponent(premierArticle.sous_categorie_id)}`
+      : window.location.origin + window.location.pathname;
 
   // Délai volontaire de 5 s avant l'envoi réel : la page doit rester ouverte
   // pendant ce délai, sinon l'envoi ne partira pas (voir explication fournie).

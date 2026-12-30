@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prime Service — Nouveautés</title>
+<meta name="theme-color" content="#c2410c">
+<meta name="description" content="Toutes les nouveautés et mises à jour de Prime Service : améliorations du site, nouveaux services et changements pour les clients et les boutiquiers.">
+<style>
+  :root{
+    --vert:#ea580c; --vert-fonce:#c2410c; --texte:#0f172a; --gris:#475569;
+    --bord:#e2e8f0; --fond:#f6f8fb;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--fond);color:var(--texte);padding-bottom:32px;
+  }
+  header{
+    position:sticky;top:0;z-index:10;background:var(--vert-fonce);color:#fff;
+    padding:12px 16px;display:flex;align-items:center;gap:12px;
+    box-shadow:0 2px 10px rgba(15,23,42,.25);
+  }
+  header a{
+    color:#fff;text-decoration:none;font-size:22px;line-height:1;
+    width:36px;height:36px;display:flex;align-items:center;justify-content:center;
+    border-radius:10px;background:rgba(255,255,255,.12);flex:0 0 36px;
+  }
+  header .titre{font-weight:800;font-size:16px;letter-spacing:.2px}
+  header .sous{font-size:12px;opacity:.85}
+  main{max-width:640px;margin:0 auto;padding:16px}
+  .intro{
+    background:linear-gradient(135deg,#fff7ed,#ffedd5 65%,#fed7aa);
+    border:1px solid #fed7aa;border-radius:16px;padding:16px;margin-bottom:14px;
+    box-shadow:0 6px 18px rgba(234,88,12,.10);
+  }
+  .intro h1{margin:0 0 6px;font-size:18px;color:#9a3412}
+  .intro p{margin:0;font-size:13.5px;color:#7c2d12;line-height:1.55}
+  .date-frise{
+    display:flex;align-items:center;gap:10px;margin:18px 4px 10px;
+    font-size:12px;font-weight:800;color:var(--gris);text-transform:uppercase;letter-spacing:.6px;
+  }
+  .date-frise::after{content:"";flex:1;height:1px;background:var(--bord)}
+  .maj{
+    background:#fff;border:1px solid var(--bord);border-radius:14px;
+    padding:16px 14px;margin-bottom:14px;box-shadow:0 1px 2px rgba(15,23,42,.04);
+  }
+  .maj .etiquette{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:11px;font-weight:800;letter-spacing:.3px;
+    padding:4px 10px;border-radius:999px;margin-bottom:8px;
+  }
+  .etiquette.nouveau{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}
+  .etiquette.boutiques{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+  .etiquette.clients{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}
+  .etiquette.site{background:#f8fafc;color:#475569;border:1px solid #e2e8f0}
+  .maj h2{margin:0 0 8px;font-size:16px;line-height:1.35}
+  .maj p{margin:0 0 8px;font-size:13.5px;color:#334155;line-height:1.6}
+  .maj p:last-child{margin-bottom:0}
+  .maj ul{margin:6px 0 10px;padding:0 0 0 4px;list-style:none}
+  .maj li{
+    position:relative;font-size:13.5px;color:#334155;line-height:1.55;
+    padding:4px 0 4px 24px;
+  }
+  .maj li::before{
+    content:"✓";position:absolute;left:0;top:4px;color:#16a34a;font-weight:800;font-size:13px;
+  }
+  .tableau{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:13px}
+  .tableau th{
+    text-align:left;padding:8px 6px;color:var(--gris);font-size:11.5px;
+    text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--bord);
+  }
+  .tableau td{padding:8px 6px;border-bottom:1px solid #f1f5f9;color:#334155}
+  .tableau tr:last-child td{border-bottom:none}
+  .tableau td:last-child,.tableau th:last-child{text-align:right;font-weight:700;color:#9a3412}
+  .encadre{
+    background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;
+    padding:12px;margin-top:10px;
+  }
+  .encadre strong{color:#166534}
+  .encadre p{color:#166534;font-size:13.5px;margin:0}
+  .retour{
+    display:block;text-align:center;text-decoration:none;
+    padding:12px;border-radius:12px;font-weight:800;font-size:14px;
+    background:var(--vert);color:#fff;margin-top:8px;
+    box-shadow:0 6px 16px rgba(234,88,12,.25);
+  }
+  .retour-secondaire{
+    display:block;text-align:center;text-decoration:none;
+    padding:11px;border-radius:12px;font-weight:700;font-size:14px;
+    background:#fff;color:var(--gris);border:1px solid var(--bord);margin-top:8px;
+  }
+  .pied{text-align:center;font-size:11px;color:#94a3b8;margin:18px 0 0;line-height:1.5}
+  html{-webkit-text-size-adjust:100%}
+  body{overscroll-behavior-y:contain;overflow-x:hidden}
+</style>
+</head>
+<body>
+
+<header>
+  <a href="./" aria-label="Retour au site Prime Service">←</a>
+  <div>
+    <div class="titre">✨ Nouveautés</div>
+    <div class="sous">Mises à jour du site — Prime Service</div>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <h1>Quoi de neuf sur Prime Service ?</h1>
+    <p>Retrouvez ici toutes les améliorations et les changements apportés au site, pour les clients comme pour les boutiques partenaires. Chaque mise à jour est publiée le jour de sa sortie.</p>
+  </section>
+
+  <!-- ============================================================
+       POUR AJOUTER UNE MISE À JOUR : copier un bloc <section class="maj">
+       ci-dessous, le placer en haut de la liste (le plus récent
+       d'abord), changer la date, l'étiquette et le texte.
+       Étiquettes : nouveau | boutiques | clients | site
+       ============================================================ -->
+
+  <div class="date-frise">30 décembre 2026</div>
+
+  <section class="maj">
+    <span class="etiquette nouveau">✨ Nouveau</span>
+    <h2>Une page dédiée aux nouveautés du site</h2>
+    <p>Désormais, chaque amélioration de Prime Service est annoncée ici. Quand vous recevez une notification « Nouveautés », un simple clic ouvre cette page : vous voyez tout de suite ce qui a changé.</p>
+  </section>
+
+  <section class="maj">
+    <span class="etiquette boutiques">🏪 Boutiques</span>
+    <h2>Une commission plus juste : 5 % seulement</h2>
+    <p>La commission Prime Service baisse : elle passe à <strong>5 % du prix affiché</strong>, avec un minimum de <strong>100 FCFA</strong>. Le prix affiché au client ne change pas et la commission reste toujours à la charge de la boutique, jamais ajoutée au prix.</p>
+    <table class="tableau">
+      <thead>
+        <tr><th>Prix de l'article</th><th>Commission</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>2 000 FCFA</td><td>100 FCFA</td></tr>
+        <tr><td>5 000 FCFA</td><td>300 FCFA</td></tr>
+        <tr><td>10 000 FCFA</td><td>500 FCFA</td></tr>
+        <tr><td>20 000 FCFA</td><td>1 000 FCFA</td></tr>
+        <tr><td>65 000 FCFA</td><td>3 300 FCFA</td></tr>
+      </tbody>
+    </table>
+    <div class="encadre">
+      <p><strong>Bon à savoir :</strong> plus vous vendez cher, plus la commission reste simple à calculer : 5 % du prix, arrondis au centaine supérieure.</p>
+    </div>
+  </section>
+
+  <section class="maj">
+    <span class="etiquette site">⚙️ Site</span>
+    <h2>Un espace de gestion plus simple</h2>
+    <p>Le menu d'administration a été réorganisé : les commissions et les notifications se trouvent maintenant au même endroit, dans <strong>« Commissions &amp; notifications »</strong>. Les anciens écrans en double ont été retirés, pour éviter toute confusion.</p>
+  </section>
+
+  <section class="maj">
+    <span class="etiquette clients">🛒 Clients</span>
+    <h2>Le site reste plus rapide et plus fiable</h2>
+    <p>Le nettoyage technique de la base de données a été fait : le site est plus léger et les commandes, les articles et les notifications continuent de fonctionner normalement, même en période de forte activité.</p>
+  </section>
+
+  <a class="retour" href="./">← Retour au site</a>
+  <a class="retour-secondaire" href="inscription.html">Je suis boutiquier — publier mes articles</a>
+
+  <p class="pied">Prime Service — Livraison à domicile à Bamako<br>Mise à jour : 30 décembre 2026</p>
+</main>
+
+</body>
+</html>
