@@ -55,6 +55,7 @@
   .etiquette.clients{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}
   .etiquette.site{background:#f8fafc;color:#475569;border:1px solid #e2e8f0}
   .maj h2{margin:0 0 8px;font-size:16px;line-height:1.35}
+  .maj h3{margin:14px 0 6px;font-size:14px;color:#9a3412}
   .maj p{margin:0 0 8px;font-size:13.5px;color:#334155;line-height:1.6}
   .maj p:last-child{margin-bottom:0}
   .maj ul{margin:6px 0 10px;padding:0 0 0 4px;list-style:none}
@@ -121,13 +122,6 @@
   <div class="date-frise">30 décembre 2026</div>
 
   <section class="maj">
-    <span class="etiquette nouveau">✨ Nouveau</span>
-    <h2>Tous les changements de la semaine en une page</h2>
-    <p>Une page récapitule les améliorations de la semaine : commission plafonnée, courbe de lancement et de fidélité, articles masqués, photos en grand, prix avec espaces et plus encore.</p>
-    <a class="retour" href="annonce-semaine.html">Voir les changements de la semaine →</a>
-  </section>
-
-  <section class="maj">
     <span class="etiquette boutiques">🏪 Boutiques</span>
     <h2>Masquez un article et agrandissez les photos</h2>
     <p>Dans le mode boutiquier, chaque article a maintenant un bouton <strong>« 🙈 Masquer »</strong>. Un article masqué reste enregistré mais n'est plus visible par les clients ; le bouton <strong>« 👁 Afficher »</strong> le remet en vente. Vous pouvez aussi cliquer sur la photo d'un article pour la voir en grand.</p>
@@ -163,21 +157,49 @@
         <tr><td>200 000 FCFA</td><td>5 000 FCFA</td></tr>
       </tbody>
     </table>
+    <h3>La courbe : 3 phases automatiques</h3>
+    <table class="tableau">
+      <thead>
+        <tr><th>Phase</th><th>Quand</th><th>Remise</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Lancement</td><td>3 premiers mois de la boutique</td><td>−30 %</td></tr>
+        <tr><td>Standard</td><td>après les 3 mois</td><td>aucune</td></tr>
+        <tr><td>Fidélité</td><td>≥ 300 articles commandés sur 2 mois</td><td>−10 % le mois suivant</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>Article à 10 000 FCFA : <strong>400 FCFA</strong> en lancement, <strong>500 FCFA</strong> en standard, <strong>500 FCFA</strong> en fidélité.</li>
+      <li>Article à 100 000 FCFA : <strong>3 500 FCFA</strong> en lancement, <strong>5 000 FCFA</strong> en standard, <strong>4 500 FCFA</strong> en fidélité.</li>
+      <li>Article à 200 000 FCFA : <strong>5 000 FCFA</strong>, jamais plus.</li>
+    </ul>
     <div class="encadre">
-      <p><strong>Bon à savoir :</strong> au-delà de 100 000 FCFA, vous ne payez plus que 5 000 FCFA par article. Une boutique nouvelle paie 30 % de moins pendant ses 3 premiers mois. Une boutique qui dépasse 300 articles commandés sur 2 mois paie 10 % de moins le mois suivant.</p>
+      <p><strong>Bon à savoir :</strong> au-delà de 100 000 FCFA, vous ne payez plus que 5 000 FCFA par article. La remise s'applique toute seule au moment de la commande. Le site ne suit pas la livraison : la phase fidélité compte les articles <strong>commandés</strong> sur les 2 mois précédents.</p>
     </div>
+    <p>La commission <strong>réellement appliquée</strong> (remise comprise) est enregistrée sur chaque article et s'affiche dans votre mode boutiquier, dans « Mes articles » et dans vos ventes de la semaine.</p>
   </section>
 
   <section class="maj">
-    <span class="etiquette site">⚙️ Site</span>
-    <h2>Un espace de gestion plus simple</h2>
-    <p>Le menu d'administration a été réorganisé : les commissions et les notifications se trouvent maintenant au même endroit, dans <strong>« Commissions &amp; notifications »</strong>. Les anciens écrans en double ont été retirés, pour éviter toute confusion.</p>
+    <span class="etiquette boutiques">🏪 Boutiques</span>
+    <h2>La commission n'est jamais ajoutée au prix affiché</h2>
+    <p>Le prix que vous saisissez est le prix que le client voit. La commission est calculée à part et reste interne : elle n'est jamais ajoutée au prix ni montrée au client.</p>
+  </section>
+
+  <section class="maj">
+    <span class="etiquette boutiques">🏪 Boutiques</span>
+    <h2>Des numéros vérifiés pour mieux vous joindre</h2>
+    <p>Pour publier un article, le numéro de la boutique doit être un vrai portable malien à 8 chiffres. Les boutiques mettent aussi leur adresse Gmail en choisissant leur compte Google, en un clic.</p>
   </section>
 
   <section class="maj">
     <span class="etiquette clients">🛒 Clients</span>
     <h2>Le site reste plus rapide et plus fiable</h2>
-    <p>Le nettoyage technique de la base de données a été fait : le site est plus léger et les commandes, les articles et les notifications continuent de fonctionner normalement, même en période de forte activité.</p>
+    <ul>
+      <li>Les photos d'articles se chargent dans une version plus légère : l'affichage est plus rapide.</li>
+      <li>Après avoir validé une notification de commande, le boutiquier revient directement à l'accueil du site.</li>
+      <li>Le site est reconnu comme une application quand vous l'ajoutez à l'écran d'accueil.</li>
+      <li>Les commandes, les articles et les notifications continuent de fonctionner normalement, même en période de forte activité.</li>
+    </ul>
   </section>
 
   <a class="retour" href="./">← Retour au site</a>

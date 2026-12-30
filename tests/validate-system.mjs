@@ -570,10 +570,15 @@ assert.match(commissionPlafondMigration, /ceil\(\(prix::numeric \* 5\) \/ 10000\
 assert.match(commissionPlafondMigration, /least\(ceil\(\(prix::numeric \* 5\) \/ 10000\) \* 100, 5000\)/);
 assert.match(commissionPlafondMigration, /greatest\(/);
 assert.doesNotMatch(commissionPlafondMigration, /set\s+prix\s*=/i);
-const annonceSemaine = await read("annonce-semaine.html");
-assert.match(annonceSemaine, /5 000 FCFA/);
-assert.match(annonceSemaine, /Lancement/);
-assert.match(annonceSemaine, /Fidélité/);
-assert.match(serviceWorker, /annonce-semaine\.html/);
+const nouveautesPage = await read("nouveautes.html");
+assert.match(nouveautesPage, /5 000 FCFA/);
+assert.match(nouveautesPage, /Lancement/);
+assert.match(nouveautesPage, /Fidélité/);
+assert.doesNotMatch(nouveautesPage, /annonce-semaine\.html/);
+assert.doesNotMatch(nouveautesPage, /menu d'administration|Commissions &amp; notifications/);
+assert.doesNotMatch(serviceWorker, /annonce-semaine\.html/);
+const conditionsPage = await read("conditions-utilisation.html");
+assert.match(mesArticlesPage, /class="btn-lien vert" href="nouveautes\.html"/);
+assert.match(conditionsPage, /href="nouveautes\.html"/);
 
 console.log("OK: frontend syntax, secure order path, push preserved, Orange SMS paths, owner-only inscription path, unreachable-shop control and Storage upload checks");
